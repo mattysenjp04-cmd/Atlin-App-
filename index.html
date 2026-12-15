@@ -424,9 +424,9 @@ function decant(){
  <label>Client name</label><input id="dcl" list="cl" placeholder="e.g. ABC Boats" style="margin-bottom:10px"><datalist id="cl">${[...new Set(D.map(e=>e.client).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
  <label>Colour</label><input id="dcs" list="pigdl" autocomplete="off" placeholder="🔍 Search colour (tap to see all)" style="margin-bottom:6px">${pigDL()}<select id="dpig" style="margin-bottom:6px">${dPigOpts("")}</select><input id="dc" placeholder="Type the colour, e.g. Spring Blue" style="display:none;margin-bottom:6px">
  <div id="dpgbox" style="display:none;border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:10px"><p id="dpinfo" class="note" style="margin:0 0 8px"></p><label style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--tx);margin-bottom:8px"><input type="checkbox" id="dpgon" checked style="width:22px;height:22px;flex:none">Add pigment and deduct it from stock</label><div id="dpgrow"><label>Pigment kg</label><input id="dpgk" type="text" inputmode="decimal" placeholder="Fills in from the mixing quantities" style="margin-bottom:6px"><div id="dpgbw"></div></div></div>
- <h2 style="margin-top:12px">Buckets used</h2>${bwW("dec",SZ,"L")}<select id="dsz" hidden>${SZ.map(z=>`<option value="${z}" ${z===bwZ("dec")?"selected":""}>${z} L</option>`).join("")}</select><input id="dq" type="hidden">
- <label for="dkg">Total KG to deduct</label><input id="dkg" type="number" inputmode="decimal" min="0" placeholder="Fills in from the buckets" style="margin-bottom:4px"><p class="note" style="margin-top:0">Size × how many. Change it if the product is heavier or lighter than 1 kg per litre.</p>
- <h2 style="margin-top:12px">Packaging used</h2><div id="dpk">${pkgRow()}</div><button class="sec" id="adddpk" style="width:100%;margin-bottom:6px">+ Add packaging</button><p class="note" style="margin-top:0">Buckets and bottles used come off stock. It fills in from the container size, and you can change it.</p>
+ <select id="dsz" hidden>${SZ.map(z=>`<option value="${z}" ${z===bwZ("dec")?"selected":""}>${z} L</option>`).join("")}</select><input id="dq" type="hidden">
+ <label for="dkg">Total KG to deduct</label><input id="dkg" type="number" inputmode="decimal" min="0" placeholder="e.g. 20" style="margin-bottom:4px"><p class="note" style="margin-top:0">The kg that comes off the product’s stock.</p>
+ <h2 style="margin-top:12px">Packaging used</h2><div id="dpk">${pkgRow()}</div><button class="sec" id="adddpk" style="width:100%;margin-bottom:6px">+ Add packaging</button><p class="note" style="margin-top:0">Buckets and bottles used come off stock on hand.</p>
  <button id="savedec" style="width:100%;margin-top:10px">Decant and deduct from stock</button><p id="derr" class="note bad"></p></div><h2>Decanted stock by colour</h2>`;
  const G={};D.forEach(e=>{const k=e.pid+"|"+(e.client||"").toLowerCase()+"|"+e.colour.toLowerCase();const g=G[k]||(G[k]={c:e.colour,cl:e.client||"",p:pn(e.pid),z:{},kg:0});g.z[e.size]=(g.z[e.size]||0)+e.qty;g.kg+=e.kg});
  const gl=Object.values(G).sort((a,b)=>a.c.localeCompare(b.c));
@@ -500,7 +500,7 @@ function mixing(){
  <div class="grid" style="margin-bottom:6px"><div><select id="psz"><option value="1">1 kg batch</option><option value="5">5 kg batch</option><option value="25">25 kg batch</option></select></div><div><select id="pbase">${baseOpts()}</select></div></div><label for="pqty">How many buckets of this size</label><div class="bkq" style="margin-bottom:6px"><button type="button" class="sec" data-pqs="-1" aria-label="One less">−</button><input id="pqty" type="number" inputmode="numeric" min="1" step="1" value="1"><button type="button" class="sec" data-pqs="1" aria-label="One more">+</button></div><p class="note" id="pinfo" style="margin-top:0"></p>
  <div id="ings">${ingRow()}${ingRow()}</div><button class="sec" id="adding" style="width:100%;margin-bottom:10px">+ Add ingredient</button>
  <h2 style="margin-top:4px">Pigment</h2><p class="note" style="margin-top:0">Pick the pigment from your stock list so it deducts automatically.</p><div id="pigs">${pigRow()}</div>${pcl()}<button class="sec" id="addpig" style="width:100%;margin-bottom:10px">+ Add pigment</button>
- <h2 style="margin-top:4px">Buckets used</h2>${bwW("mix",PKSZ,"kg")}<h2 style="margin-top:4px">Packaging used</h2><div id="mpk">${pkgRow()}</div><button class="sec" id="addmpk" style="width:100%;margin-bottom:10px">+ Add packaging</button><p class="note" style="margin-top:0">Buckets and bottles used come off stock.</p>
+ <h2 style="margin-top:4px">Packaging used</h2><div id="mpk">${pkgRow()}</div><button class="sec" id="addmpk" style="width:100%;margin-bottom:10px">+ Add packaging</button><p class="note" style="margin-top:0">Buckets and bottles used come off stock on hand.</p>
  <label>CO1 product (stock)</label><select id="mcp" style="margin-bottom:10px"><option value="">Not tracked in stock</option>${prodOpts()}</select><div id="mcw"></div>
  <label>CO1 added (mL)</label><input id="mco" type="number" inputmode="decimal" min="0" placeholder="e.g. 150" style="margin-bottom:10px">
  <button id="savemix" style="width:100%">Mix and deduct from stock</button><p id="merr" class="note bad"></p></div><h2>Recent mixes</h2>`;
@@ -878,6 +878,11 @@ function pkSince(it,l){const af=e=>e.d>l.d||(e.d===l.d&&l.ts&&e.ts>l.ts);let t=0
 const pkgRow=()=>`<div class="pkr pg" style="margin-bottom:10px"><input class="ls" placeholder="🔍 Search bucket / bottle" style="margin-bottom:6px"><div class="grid" style="grid-template-columns:2fr 1fr"><div><select class="lp">${prodOpts()}</select></div><div><input class="lk" type="text" inputmode="decimal" placeholder="Qty used"></div></div><div class="bw"></div></div>`;
 const collectPk=sel=>[...document.querySelectorAll(sel+" .pg")].map(r=>({pid:r.querySelector(".lp").value,qty:num(r.querySelector(".lk").value),bn:""})).filter(p=>p.pid&&p.qty>0);
 const packMsg=a=>a&&a.length?" Packaging used: "+a.map(p=>fmt(p.qty)+" × "+pname(p.pid)).join(", ")+".":"";
+// Decanting: containers and size come from the packaging rows (the bucket buttons were removed).
+function decPk(){const P=collectPk("#dpk"),q=P.reduce((a,p)=>a+p.qty,0),f=P[0]&&S.items.find(i=>i.id===P[0].pid),m=f&&String(f.n).match(/(\d+(?:[.,]\d+)?)\s*(?:l|lt|ltr|litre|liter|kg)?\b(?!.*\d)/i),z=m?parseFloat(m[1].replace(",",".")):0,d=$("dsz"),dq=$("dq");
+ if(d){if(z&&![...d.options].some(o=>+o.value===z))d.add(new Option(z+" L",z));d.value=z?String(z):d.value}if(dq)dq.value=q>0?q:"";return P}
+document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#dpk")){decPk();try{dPigCalc()}catch(x){}}});
+document.addEventListener("change",e=>{if(e.target.closest&&e.target.closest("#dpk")){decPk();try{dPigCalc()}catch(x){}}});
 function autoPk(){const r=document.querySelector("#dpk .pg");if(!r)return;const z=+$("dsz").value,it=S.items.find(i=>PKS[z]&&PKS[z].test(i.n))||S.items.find(i=>new RegExp((z<=2?"bottle":"bucket")+".*\\b"+z+"\\s*l\\b","i").test(i.n)),q=num($("dq").value);if(it)r.querySelector(".lp").value=it.id;r.querySelector(".lk").value=q>0?q:"";initBn()}
 const PRE={5:{1:[.945,.05,.005],5:[4.725,.25,.025],25:[23.625,1.25,.125]},10:{1:[.895,.1,.005],5:[4.475,.5,.025],25:[22.375,2.5,.125]},15:{1:[.845,.15,.005],5:[4.225,.75,.025],25:[21.125,3.75,.125]}};
 const kq=v=>String(+(+v).toFixed(4));
@@ -2274,12 +2279,12 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   (S.orders=S.orders||[]).push({id:Math.random().toString(36).slice(2,9),rep:rp,client:cl,pid,kg,placed:pl,need:nd,done:false,ts:Date.now()});save();
   V.msg="Order sent to the Order sheet: "+cl+", "+fmt(kg)+" kg of "+pname(pid)+", needed "+nd+".";render();scrollTo(0,0)}
  else if(t.dataset.deld){S.dec=(S.dec||[]).filter(x=>x.id!==t.dataset.deld);save();render()}
- else if(id==="savedec"){const err=$("derr"),pr=S.items.find(i=>i.id===$("dp").value),pgc=S.items.find(i=>i.id===$("dpig").value&&isPig(i)),colour=pgc?pgc.n:$("dpig").value==="__o"?$("dc").value.trim():"",qty=parseFloat($("dq").value),kg=parseFloat($("dkg").value),size=+$("dsz").value,client=$("dcl").value.trim(),worker=$("dw").value.trim();
+ else if(id==="savedec"){decPk();const err=$("derr"),pr=S.items.find(i=>i.id===$("dp").value),pgc=S.items.find(i=>i.id===$("dpig").value&&isPig(i)),colour=pgc?pgc.n:$("dpig").value==="__o"?$("dc").value.trim():"",qty=parseFloat($("dq").value),kg=parseFloat($("dkg").value),size=+$("dsz").value,client=$("dcl").value.trim(),worker=$("dw").value.trim();
   if(!pr){err.textContent="Choose a product.";return}
   if(!worker){err.textContent="Enter the worker name.";return}
   if(!client){err.textContent="Enter the client name.";return}
   if(!colour){err.textContent=$("dpig").value==="__o"?"Type the colour.":"Choose a colour.";return}
-  if(!(qty>0)){err.textContent="Enter how many containers.";return}
+  if(!(qty>0)){err.textContent="Add the packaging used (bucket or bottle, and how many).";return}
   if(!(kg>0)){err.textContent="Enter the total KG used.";return}
   let pigD=[];if(pgc&&$("dpgon").checked){const pk=num($("dpgk").value);if(!(pk>0)){err.textContent="Enter the pigment kg, or untick “Add pigment”.";return}pigD=[{pid:pgc.id,colour:pgc.n,kg:+pk.toFixed(4),bn:""}]}
   const bnMain=($("dbw").querySelector(".bn")||{}).value||"",packD=collectPk("#dpk"),bmD=bVerify([{pid:pr.id,bn:bnMain,label:pr.n}]);

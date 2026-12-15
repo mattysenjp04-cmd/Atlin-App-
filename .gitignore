@@ -1,0 +1,5 @@
+pc-server/atlin-db.json
+pc-server/cert/
+pc-server/backups/
+*.log
+atlin-export-*.json
