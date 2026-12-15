@@ -2369,7 +2369,8 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
  const clone=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
  const mkAcc=()=>{S.acc=accDef();Object.keys(S.acc).forEach(k=>{if(!LSET.has("acc."+k))last["v/acc."+k]=cs({v:S.acc[k]})})};
  const list=p=>{if(p.startsWith("acc.")){if(!S.acc)mkAcc();const k=p.slice(4);if(!Array.isArray(S.acc[k]))S.acc[k]=[];return S.acc[k]}if(!Array.isArray(S[p]))S[p]=[];return S[p]};
- let db=null,ready=false,last={},om={},pend=new Map(),tries={},busy=false,inflight=null,wrote=false,ro=false,err="",dirty=false,state="loading",first={},nfirst=0;
+ let db=null,ready=false,last={},om={},pend=new Map(),held=new Map(),heldT=null,tries={},busy=false,inflight=null,wrote=false,ro=false,err="",dirty=false,state="loading",first={},nfirst=0;
+ const OFFL="Can’t reach shared storage right now. Your changes are kept on this device and will be shared when the connection is back.";
  const bar=()=>{let el=document.getElementById("syncbar");if(!el){el=document.createElement("div");el.id="syncbar";el.setAttribute("role","status");el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:95;max-width:min(560px,calc(100% - 24px));background:var(--nt);color:var(--ntt);border:2px solid var(--ntb);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.18);padding:10px 14px;font:14px/1.4 system-ui,-apple-system,sans-serif;display:none;gap:10px;align-items:center";document.body.appendChild(el);el.addEventListener("click",e=>{if(e.target.id==="syncref"){dirty=false;if(LV===3&&V.acc)accRender();else render();bar()}})}
   let m="",b="";
   if(state==="loading")m="Loading shared data…";
@@ -2391,10 +2392,13 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   pump()}
  async function pump(){if(busy)return;busy=true;let did=false;
   while(pend.size&&!ro){const [q,s]=pend.entries().next().value;pend.delete(q);inflight=q;
-   try{if(s===null)await db.doc(DBP+q).delete();else if(s.length>250000){err="One record is too large to share (over 250 KB), so it stays on this device. Remove an attached document to fix it."}else await db.doc(DBP+q).set(JSON.parse(s));wrote=true;did=true;delete tries[q]}
-   catch(e){const c=e&&e.code;
+   try{if(s===null)await db.doc(DBP+q).delete();else if(s.length>250000){err="One record is too large to share (over 250 KB), so it stays on this device. Remove an attached document to fix it."}else await db.doc(DBP+q).set(JSON.parse(s));wrote=true;did=true;delete tries[q];if(err===OFFL)err=""}
+   catch(e){const c=e&&e.code,net=c==="unavailable"||c==="resource_exhausted";
     if(c==="invalid_argument"&&!wrote)ro=true;
-    else if((c==="unavailable"||c==="resource_exhausted")&&(tries[q]=(tries[q]||0)+1)<4){await new Promise(r=>setTimeout(r,800+Math.random()*1200*tries[q]));if(!pend.has(q))pend.set(q,s)}
+    else if(net&&(tries[q]=(tries[q]||0)+1)<4){await new Promise(r=>setTimeout(r,800+Math.random()*1200*tries[q]));if(!pend.has(q))pend.set(q,s)}
+    else if(net){/* can't reach storage: keep this and everything waiting, and try again shortly instead of dropping it */
+     held.set(q,s);for(const [k,v] of pend)held.set(k,v);pend.clear();err=OFFL;
+     if(!heldT)heldT=setTimeout(()=>{heldT=null;for(const [k,v] of held)if(!pend.has(k)&&(v===null?!(k in last):last[k]===v))pend.set(k,v);held.clear();pump()},5000)}
     else if(c==="quota_exceeded")err="Shared storage is full, so new records stay on this device. Delete old records to free space.";
     else err="Some changes couldn’t be shared ("+(c||"error")+"). They are kept on this device.";}
    inflight=null}
