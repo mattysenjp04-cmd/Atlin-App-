@@ -215,6 +215,44 @@ body.cpdark .cph{background:var(--hd)}body.cpdark .tag2{background:#331214;color
 
 .bkz{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:12px}.bkz button{background:var(--in);color:var(--tx);border:1.5px solid var(--bd);padding:12px 2px;font-size:15px;font-weight:600;min-height:48px}.bkz button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .bkq{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:6px}.bkq button{font-size:22px;padding:0;min-height:48px}.bkq input{text-align:center;font-size:20px;font-weight:600}
+/* ================= POLISH (look only) =================
+   A softer, more modern finish: light background, soft shadows, rounder cards,
+   livelier buttons and clear focus rings. Delete this block to go back to the old look. */
+body:not(.cpdark){--bg:#eceef1;--in:#f7f8fa;--bd:#e2e5ea;--mu:#5a606b}
+body:not(.cpdark){background:radial-gradient(1200px 600px at 50% -200px,#fff 0%,rgba(255,255,255,0) 70%),var(--bg);background-attachment:fixed}
+body{-webkit-font-smoothing:antialiased;font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.005em}
+h1{font-weight:750;letter-spacing:-.02em}
+h2{font-weight:650;letter-spacing:.08em}
+body:not(.cpdark) .card,body:not(.cpdark) .logo{border-color:rgba(16,24,40,.06);border-radius:18px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 6px 20px -8px rgba(16,24,40,.12)}
+body:not(.cpdark) .row{border-color:rgba(16,24,40,.06);border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 3px 10px -6px rgba(16,24,40,.12);transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .18s}
+body:not(.cpdark) .row:hover{transform:translateY(-1px);box-shadow:0 2px 4px rgba(16,24,40,.05),0 10px 24px -10px rgba(16,24,40,.22)}
+#app button,#modalroot button{border-radius:12px;font-weight:600;transition:transform .14s cubic-bezier(.22,1,.36,1),box-shadow .18s,filter .18s,background-color .18s}
+body:not(.cpdark) :is(#app,#modalroot) button:not(.link):not(.sec){background-image:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,0));box-shadow:0 1px 2px rgba(122,13,18,.25),0 6px 16px -8px rgba(163,22,28,.55),inset 0 1px 0 rgba(255,255,255,.18)}
+body:not(.cpdark) :is(#app,#modalroot) button.sec{background:#fff;border:1px solid rgba(163,22,28,.35);box-shadow:0 1px 2px rgba(16,24,40,.05)}
+button:hover:not(:disabled){filter:brightness(1.04)}
+button:active:not(:disabled){transform:scale(.97);filter:brightness(.95)}
+input,select,textarea{border-radius:12px;transition:border-color .15s,box-shadow .15s,background-color .15s}
+body:not(.cpdark) input:focus,body:not(.cpdark) select:focus,body:not(.cpdark) textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 0 0 4px rgba(163,22,28,.12)}
+button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.lgh{background:linear-gradient(135deg,#b81c23 0%,#a3161c 45%,#7d1015 100%)}
+body:not(.cpdark) .nt{border-width:1px!important;border-radius:14px;box-shadow:0 8px 24px -10px rgba(240,140,0,.45)}
+#modalroot>div{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#modalroot .card{border-radius:20px;box-shadow:0 24px 60px -12px rgba(16,24,40,.35)}
+/* Accounting */
+#accx{background:#eef0f3}
+#accx .sb{background:linear-gradient(180deg,#8a1218 0%,#6e0d12 100%)}
+#accx .ni{border-radius:10px;transition:background-color .15s,color .15s}
+#accx .ni.on{box-shadow:0 4px 14px -6px rgba(0,0,0,.45)}
+#accx .tb{background:rgba(255,255,255,.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom-color:#e6e9ee}
+#accx .card{border-color:rgba(16,24,40,.06);border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 6px 20px -10px rgba(16,24,40,.14)}
+#accx .kv{font-weight:700;letter-spacing:-.02em}
+#accx .bt{border-radius:10px;font-weight:600;transition:transform .14s,filter .15s}
+#accx .bt:active{transform:scale(.97)}
+#accx .t th:first-child{border-top-left-radius:10px}#accx .t th:last-child{border-top-right-radius:10px}
+#accx select,#accx input,#accx textarea{border-radius:10px}
+#accx .srch{border-radius:10px}
+@media (prefers-reduced-motion:reduce){button,.row,input,select,textarea{transition:none}button:active:not(:disabled){transform:none}}
+@media print{body{background:#fff!important}.card,.row{box-shadow:none!important}}
 </style></head><body>
 <div id="app"></div><div id="modalroot"></div><div id="accx"></div>
 <script>
