@@ -337,7 +337,10 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const dd=(a,b)=>Math.max(1,Math.round((new Date(b)-new Date(a))/864e5));
 const fmt=n=>Number.isInteger(n)?n:n.toFixed(1);
-function stat(it){
+var STC=null;
+const stCopy=c=>Object.assign({},c,{h:c.h.slice()});
+function stat(it){if(STC){const c=STC.get(it);if(c)return stCopy(c);const r=stat0(it);STC.set(it,r);return stCopy(r)}return stat0(it)}
+function stat0(it){
  const h=[...it.h].sort((a,b)=>a.d<b.d?-1:1);
  const lastc=h.length?h[h.length-1]:null;let on=lastc?lastc.q:null;const dk=lastc?decSince(it,lastc):0,rc=lastc?recvSince(it,lastc):0,pu=lastc?pkSince(it,lastc):0;if(on!==null&&((dk>0&&+it.kg>0)||rc>0||pu>0))on=Math.round(Math.max(0,on+rc-pu-(dk>0&&+it.kg>0?dk/it.kg:0))*100)/100;if(it.bt&&it.bt.length){const M0=moves(it);on=Math.round(bAct(it).reduce((a,b)=>a+bLive(it,b,M0),0)*100)/100}
  let use=0,days=0;
@@ -2010,7 +2013,9 @@ function settings(){if(V.view==="shoprep")return shoprepv();
  <p class="note">Order = average weekly use × weeks to hold × (1 + margin) − stock on hand. Use = last count + delivered − new count. Delivered stock is subtracted so deliveries don’t look like negative sales.</p>`;
 }
 function pkInit(){document.querySelectorAll("#pls .pkr").forEach(pkCalc)}
-function render(){if(window.__syncSeen)window.__syncSeen();document.body.classList.toggle("cpdark",!!LV&&!V.acc&&V.view==="panel"&&!!ROLE);const a=document.getElementById("app"),axx=document.getElementById("accx");if(axx)axx.style.display="none";a.style.display="";if(LV===3&&V.acc){a.style.display="none";axx.style.display="block";accRender();return}if(!LV){a.innerHTML="";if(!document.getElementById("pin"))showLogin();return}if(LV===1&&!L1.has(V.view))V.view="home";const fid=document.activeElement&&(document.activeElement.id==="search"||document.activeElement.id==="clq"||document.activeElement.id==="wsearch")?document.activeElement.id:null;
+/* Speed: while one screen is being drawn, each product's stock figures are worked out once and reused (the data cannot change mid-draw). */
+function render(){const own=!STC;if(own)STC=new Map();try{return renderView()}finally{if(own)STC=null}}
+function renderView(){if(window.__syncSeen)window.__syncSeen();document.body.classList.toggle("cpdark",!!LV&&!V.acc&&V.view==="panel"&&!!ROLE);const a=document.getElementById("app"),axx=document.getElementById("accx");if(axx)axx.style.display="none";a.style.display="";if(LV===3&&V.acc){a.style.display="none";axx.style.display="block";accRender();return}if(!LV){a.innerHTML="";if(!document.getElementById("pin"))showLogin();return}if(LV===1&&!L1.has(V.view))V.view="home";const fid=document.activeElement&&(document.activeElement.id==="search"||document.activeElement.id==="clq"||document.activeElement.id==="wsearch")?document.activeElement.id:null;
  a.innerHTML=V.view==="panel"?(ROLE?panelv():home()):V.view==="chat"?chatv():V.view==="home"?home():V.view==="stock"?stock():V.view==="item"?detail():V.view==="add"?addview():V.view==="reports"?reports():V.view==="report"?report():V.view==="decant"?decant():V.view==="decrep"?decrep():V.view==="mixing"?mixing():V.view==="mixq"?mixqv():V.view==="myperf"?(LV===1&&V.me?myperfv():home()):V.view==="emps"?(LV>=2?empv():home()):V.view==="mixqc"?mixqc():V.view==="mixrep"?mixrep():V.view==="qc"?qcview():V.view==="pkqc"?pkqcv():V.view==="qcrep"?qcrepv():V.view==="sales"?salesrep():V.view==="salesrpt"?salesrpt():V.view==="clock"?clockv():V.view==="deliv"?delivv():V.view==="drvrep"?drvrepv():V.view==="perf"?perfv():V.view==="clients"?clientsv():V.view==="client"?clientv():V.view==="pick"?pickv():V.view==="waste"?wastev():V.view==="ret"?retv():V.view==="expiry"?expv():V.view==="wasteform"?wasteformv():V.view==="pickc"?pickcv():V.view==="waord"?(LV>=2?waordv():pickv()):V.view==="pickl"?picklv():V.view==="pickrep"?pickrepv():V.view==="truck"?trkmenu():V.view==="truckin"?truckv():V.view==="trkload"?trkloadv():V.view==="trkrep"?trkrepv():V.view==="workers"?wkview():V.view==="orders"?orders():settings();
  if(V.view==="pickc"||V.view==="waord")pkInit();
  if(V.view==="truckin")thint();
