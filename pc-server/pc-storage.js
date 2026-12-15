@@ -79,7 +79,9 @@
     return loaded;
   }
   async function send(body) {
-    const r = await fetch("/api/db", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    let r;
+    try { r = await fetch("/api/db", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+    catch (x) { const e = new Error("can't reach the PC"); e.code = "unavailable"; throw e; }
     if (!r.ok) { const e = new Error("save failed"); e.code = r.status === 413 ? "resource_exhausted" : "unavailable"; throw e; }
     return r.json();
   }
