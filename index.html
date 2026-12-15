@@ -363,7 +363,7 @@ function homeFull(){
 }
 function stock(){
  const q=V.q.toLowerCase();
- let out=`<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Stock <small class="mu" style="font-size:13px">${S.items.length} products</small></h1><input id="search" placeholder="Search items" value="${esc(V.q)}">`;
+ let out=`<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Stock <small class="mu" style="font-size:13px">${S.items.length} products</small></h1><input id="search" placeholder="Search items" value="${esc(V.q)}">${(()=>{const u=shopUse();return u.q||u.kg?`<div class="card" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><b>Shop use on hand</b><span>${shopTxt(u)}</span></div>`:""})()}`;
  S.cats.forEach(c=>{
   const its=S.items.filter(i=>i.c===c&&(!q||i.n.toLowerCase().includes(q)));
   if(!its.length&&q)return;
@@ -385,7 +385,7 @@ function detail(){
  ${s.left!==null?`<p class="note">Stock lasts about ${s.left===Infinity?"∞":fmt(s.left)} weeks at the current rate.</p>`:`<p class="note">Enter at least two counts to see average use and an order amount.</p>`}
  ${s.pu>0?`<p class="note">On hand has ${fmt(s.pu)} units taken off as packaging (decanting and mixing) since the last count.</p>`:""}${s.rc>0?`<p class="note">On hand includes ${fmt(s.rc)} units delivered (Truck stop) since the last count.</p>`:""}${s.dk>0?`<p class="note">On hand includes ${fmt(s.dk)} kg decanted or mixed since the last count (${it.kg>0?"deducted":"set KG per unit to deduct"}).</p>`:""}${it.kg>0&&s.on!==null?`<h2>In KG</h2><div class="card big"><div><b>${fmt(s.on*it.kg)}</b><span>KG ON HAND</span></div><div><b>${s.avg===null?"–":fmt(s.avg*it.kg)}</b><span>AVG KG SOLD / WEEK</span></div><div><b class="${col(s)}">${s.ord===null?"–":fmt(s.ord*it.kg)}</b><span>KG TO ORDER</span></div></div>`:`<p class="note">Enter KG per unit below to see totals in KG.</p>`}
  
- <h2>New count</h2><div class="card"><div style="margin-bottom:10px"><label>Batch number (optional)</label><input id="cb" list="bl" placeholder="${bAct(it).length?"Choose or type a new batch":"e.g. B2412"}"><datalist id="bl">${bAct(it).map(b=>`<option value="${esc(b.n)}">`).join("")}</datalist>${bAct(it).length?`<p class="note" style="margin:6px 0 0">A batch number that is not listed starts a new batch. Older batches stay on stock until they are finished.</p>`:""}<p id="cberr" class="note bad" style="margin:4px 0 0"></p></div><div style="margin-bottom:10px"><label>Expiry date</label><input id="cx" type="date" value="${(bAct(it).length===1?bAct(it)[0].exp:it.exp)||""}"></div><div class="grid">
+ <h2>New count</h2>${(()=>{const u=shopUse(it.id);return u.q||u.kg?`<p class="note">Shop use on hand from this product: <b>${shopTxt(u)}</b>. Total shop use: ${shopTxt(shopUse())}.</p>`:""})()}<div class="card"><div style="margin-bottom:10px"><label>Batch number (optional)</label><input id="cb" list="bl" placeholder="${bAct(it).length?"Choose or type a new batch":"e.g. B2412"}"><datalist id="bl">${bAct(it).map(b=>`<option value="${esc(b.n)}">`).join("")}</datalist>${bAct(it).length?`<p class="note" style="margin:6px 0 0">A batch number that is not listed starts a new batch. Older batches stay on stock until they are finished.</p>`:""}<p id="cberr" class="note bad" style="margin:4px 0 0"></p></div><div style="margin-bottom:10px"><label>Expiry date</label><input id="cx" type="date" value="${(bAct(it).length===1?bAct(it)[0].exp:it.exp)||""}"></div><div class="grid">
  <div><label>Stock on hand</label><input type="text" inputmode="decimal" id="cq"></div>
  <div><label>KG per unit</label><input type="text" inputmode="decimal" id="ckg" value="${it.kg||""}" placeholder="e.g. 25"></div>
  <div><label>Date</label><input type="date" id="cd" value="${today()}"></div>
@@ -454,6 +454,8 @@ async function dl(){
   await d.save({filename:"stock-report-"+M+".csv",data:"\uFEFF"+L.join("\r\n")});
  }catch(e){if(!e||e.code!=="declined")m.textContent="Could not save the file."}
 }
+const shopUse=pid=>(S.dec||[]).filter(e=>e.use==="shop"&&(!pid||e.pid===pid)).reduce((a,e)=>({kg:a.kg+(+e.kg||0),q:a.q+(+e.qty||0)}),{kg:0,q:0});
+const shopTxt=u=>fmt(u.kg)+" kg · "+fmt(u.q)+" unit"+(u.q===1?"":"s");
 function decSince(it,last){
  const af=e=>e.d>last.d||(e.d===last.d&&last.ts&&e.ts>last.ts);
  let t=(S.dec||[]).filter(e=>e.pid===it.id&&af(e)).reduce((a,e)=>a+e.kg,0);(S.dec||[]).forEach(e=>{if(af(e))(e.pig||[]).forEach(p=>{if(p.pid===it.id)t+=p.kg})});
@@ -467,15 +469,15 @@ const SZ=[1,2,5,10,25];
 function decant(){
  const D=S.dec||[],pn=id=>{const i=S.items.find(x=>x.id===id);return i?i.n:"(deleted)"};
  let o=`<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Decanting</h1>${LV>=2?`<button class="sec" id="decrepbtn" style="width:100%;margin-bottom:10px">Print / download decanting reports</button>`:""}${V.msg?`<div class="card nt">${esc(V.msg)}</div>`:""}
- <div class="card"><label>Source product (bulk stock)</label><select id="dp" style="margin-bottom:10px">${S.cats.map(c=>`<optgroup label="${esc(c)}">${S.items.filter(i=>i.c===c).map(i=>`<option value="${i.id}">${esc(i.n)}</option>`).join("")}</optgroup>`).join("")}</select>
+ <div class="card"><label>Decant for</label><div class="bar" style="margin-bottom:12px"><button type="button" id="dusec" class="${V.duse==="shop"?"sec":""}">For a client</button><button type="button" id="duses" class="${V.duse==="shop"?"":"sec"}">For shop use</button></div><label>Source product (bulk stock)</label><select id="dp" style="margin-bottom:10px">${S.cats.map(c=>`<optgroup label="${esc(c)}">${S.items.filter(i=>i.c===c).map(i=>`<option value="${i.id}">${esc(i.n)}</option>`).join("")}</optgroup>`).join("")}</select>
  <div id="dbw"></div><label>Worker name</label><input id="dw" list="wl" value="${esc(V.me||"")}" placeholder="Who did the decanting?" style="margin-bottom:10px">${wl()}
- <label>Client name</label><input id="dcl" list="cl" placeholder="e.g. ABC Boats" style="margin-bottom:10px"><datalist id="cl">${[...new Set(D.map(e=>e.client).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+ <div id="dclw" style="${V.duse==="shop"?"display:none":""}"><label>Client name</label><input id="dcl" list="cl" placeholder="e.g. ABC Boats" style="margin-bottom:10px"></div><datalist id="cl">${[...new Set(D.map(e=>e.client).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
  <label>Colour</label><input id="dcs" list="pigdl" autocomplete="off" placeholder="Search colour (tap to see all)" style="margin-bottom:6px">${pigDL()}<select id="dpig" style="margin-bottom:6px">${dPigOpts("")}</select><input id="dc" placeholder="Type the colour, e.g. Spring Blue" style="display:none;margin-bottom:6px">
  <div id="dpgbox" style="display:none;border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:10px"><p id="dpinfo" class="note" style="margin:0 0 8px"></p><label style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--tx);margin-bottom:8px"><input type="checkbox" id="dpgon" checked style="width:22px;height:22px;flex:none">Add pigment and deduct it from stock</label><div id="dpgrow"><label>Pigment kg</label><input id="dpgk" type="text" inputmode="decimal" placeholder="Fills in from the mixing quantities" style="margin-bottom:6px"><div id="dpgbw"></div></div></div>
  <select id="dsz" hidden>${SZ.map(z=>`<option value="${z}" ${z===bwZ("dec")?"selected":""}>${z} L</option>`).join("")}</select><input id="dq" type="hidden">
  <label for="dkg">Total KG to deduct</label><input id="dkg" type="number" inputmode="decimal" min="0" placeholder="e.g. 20" style="margin-bottom:4px"><p class="note" style="margin-top:0">The kg that comes off the product’s stock.</p>
  <h2 style="margin-top:12px">Packaging used</h2><div id="dpk">${pkgRow()}</div><button class="sec" id="adddpk" style="width:100%;margin-bottom:6px">+ Add packaging</button><p class="note" style="margin-top:0">Buckets and bottles used come off stock on hand.</p>
- <button id="savedec" style="width:100%;margin-top:10px">Decant and deduct from stock</button><p id="derr" class="note bad"></p></div><h2>Decanted stock by colour</h2>`;
+ <button id="savedec" style="width:100%;margin-top:10px">${V.duse==="shop"?"Decant for shop use":"Decant and deduct from stock"}</button><p id="derr" class="note bad"></p></div><h2>Decanted stock by colour</h2>`;
  const G={};D.forEach(e=>{const k=e.pid+"|"+(e.client||"").toLowerCase()+"|"+e.colour.toLowerCase();const g=G[k]||(G[k]={c:e.colour,cl:e.client||"",p:pn(e.pid),z:{},kg:0});g.z[e.size]=(g.z[e.size]||0)+e.qty;g.kg+=e.kg});
  const gl=Object.values(G).sort((a,b)=>a.c.localeCompare(b.c));
  if(!gl.length)o+=`<p class="note">Nothing decanted yet.</p>`;
@@ -2328,7 +2330,8 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   (S.orders=S.orders||[]).push({id:Math.random().toString(36).slice(2,9),rep:rp,client:cl,pid,kg,placed:pl,need:nd,done:false,ts:Date.now()});save();
   V.msg="Order sent to the Order sheet: "+cl+", "+fmt(kg)+" kg of "+pname(pid)+", needed "+nd+".";render();scrollTo(0,0)}
  else if(t.dataset.deld){S.dec=(S.dec||[]).filter(x=>x.id!==t.dataset.deld);save();render()}
- else if(id==="savedec"){decPk();const err=$("derr"),pr=S.items.find(i=>i.id===$("dp").value),pgc=S.items.find(i=>i.id===$("dpig").value&&isPig(i)),colour=pgc?pgc.n:$("dpig").value==="__o"?$("dc").value.trim():"",qty=parseFloat($("dq").value),kg=parseFloat($("dkg").value),size=+$("dsz").value,client=$("dcl").value.trim(),worker=$("dw").value.trim();
+ else if(id==="dusec"||id==="duses"){V.duse=id==="duses"?"shop":"client";const sh=V.duse==="shop";$("dusec").className=sh?"sec":"";$("duses").className=sh?"":"sec";$("dclw").style.display=sh?"none":"";$("savedec").textContent=sh?"Decant for shop use":"Decant and deduct from stock"}
+ else if(id==="savedec"){decPk();const err=$("derr"),pr=S.items.find(i=>i.id===$("dp").value),pgc=S.items.find(i=>i.id===$("dpig").value&&isPig(i)),colour=pgc?pgc.n:$("dpig").value==="__o"?$("dc").value.trim():"",qty=parseFloat($("dq").value),kg=parseFloat($("dkg").value),size=+$("dsz").value,shop=V.duse==="shop",client=shop?"Shop use":$("dcl").value.trim(),worker=$("dw").value.trim();
   if(!pr){err.textContent="Choose a product.";return}
   if(!worker){err.textContent="Enter the worker name.";return}
   if(!client){err.textContent="Enter the client name.";return}
@@ -2339,8 +2342,8 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   const bnMain=($("dbw").querySelector(".bn")||{}).value||"",packD=collectPk("#dpk"),bmD=bVerify([{pid:pr.id,bn:bnMain,label:pr.n}]);
   if(bmD){err.textContent=bmD;return}
   if(!kgFix(err,[pr.id,...pigD.map(p=>p.pid)],"dkgfix"))return;
-  (S.dec=S.dec||[]).push({id:Math.random().toString(36).slice(2,9),d:today(),ts:Date.now(),pid:pr.id,worker,client,colour,size,qty,kg:+kg.toFixed(2),bn:bnMain,pack:packD,...(pigD.length?{pig:pigD,pct:+pgc.pct||null}:{})});save();
-  const st=stat(pr);V.msg="Saved: "+qty+" × "+size+" L "+colour+" for "+client+" ("+fmt(kg)+" kg) deducted from "+pr.n+"."+(pigD.length?" Pigment: "+kq(pigD[0].kg)+" kg "+pigD[0].colour+" deducted.":"")+packMsg(S.dec[S.dec.length-1].pack)+(st.on!==null?" On hand is now "+fmt(st.on)+".":" Enter a count to track on-hand stock.")+(pr.kg>0?"":" Set KG per unit on this product so the deduction applies.");render();scrollTo(0,0)}
+  (S.dec=S.dec||[]).push({id:Math.random().toString(36).slice(2,9),d:today(),ts:Date.now(),pid:pr.id,worker,client,use:shop?"shop":"client",colour,size,qty,kg:+kg.toFixed(2),bn:bnMain,pack:packD,...(pigD.length?{pig:pigD,pct:+pgc.pct||null}:{})});save();
+  const st=stat(pr);V.msg="Saved: "+qty+" × "+size+" L "+colour+" for "+client+" ("+fmt(kg)+" kg) deducted from "+pr.n+"."+(shop?" Shop use on hand is now "+shopTxt(shopUse())+".":"")+(pigD.length?" Pigment: "+kq(pigD[0].kg)+" kg "+pigD[0].colour+" deducted.":"")+packMsg(S.dec[S.dec.length-1].pack)+(st.on!==null?" On hand is now "+fmt(st.on)+".":" Enter a count to track on-hand stock.")+(pr.kg>0?"":" Set KG per unit on this product so the deduction applies.");render();scrollTo(0,0)}
  else if(id==="settings"){V.view="settings";render()}
  else if(id==="empbtn"){V.view="emps";V.empnew=null;render();scrollTo(0,0)}
  else if(id==="bkcsave"&&it&&LV>=2){const ts=Date.now(),ev=[...document.querySelectorAll("[data-bkc]")].filter(x=>x.value.trim()!=="").map((x,j)=>({id:"bk"+ts.toString(36)+j,ts,d:today(),pid:it.id,t:"c",sz:+x.dataset.bkc,q:Math.max(0,Math.round(num(x.value)))})).filter(e=>!isNaN(e.q));if(!ev.length){$("bkerr").className="note bad";$("bkerr").textContent="Type a count for at least one size.";return}(S.bk=S.bk||[]).push(...ev);save();V.bmsg={id:it.id,t:"Bucket count saved: "+ev.map(e=>e.q+" × "+e.sz+" kg").join(", ")};render()}
