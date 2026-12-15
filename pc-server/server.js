@@ -5,6 +5,8 @@ const https = require("https");
 const net = require("net");
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
+const crypto = require("crypto");
 
 const DIR = __dirname;
 const PORT = +process.env.PORT || 3000;
@@ -64,9 +66,33 @@ function setDoc(p, d) {
 
 const okPath = p => typeof p === "string" && p.length < 400 && /^[^/]+(\/[^/]+)+$/.test(p) && !p.split("/").some(s => s === "." || s === "..");
 
+// Speed: replies over 1 KB are sent compressed to browsers that accept it (all do); the page and data arrive several times faster.
 function send(res, code, body, type, extra) {
-  res.writeHead(code, Object.assign({ "Content-Type": type || "application/json; charset=utf-8", "Cache-Control": "no-store" }, extra || {}));
-  res.end(typeof body === "string" ? body : JSON.stringify(body));
+  const text = typeof body === "string" ? body : JSON.stringify(body);
+  const head = Object.assign({ "Content-Type": type || "application/json; charset=utf-8", "Cache-Control": "no-store" }, extra || {});
+  const req = res.req;
+  if (text.length > 1024 && req && /\bgzip\b/.test(req.headers["accept-encoding"] || "")) {
+    return zlib.gzip(text, { level: 6 }, (err, buf) => {
+      if (err) { res.writeHead(code, head); return res.end(text); }
+      res.writeHead(code, Object.assign(head, { "Content-Encoding": "gzip", "Vary": "Accept-Encoding" }));
+      res.end(buf);
+    });
+  }
+  res.writeHead(code, head);
+  res.end(text);
+}
+// The app page is read again only when index.html or pc-storage.js changes on disk, and phones that
+// already have the current page are told "not changed" instead of downloading it again.
+let page = null;
+function appPage() {
+  const a = fs.statSync(APP), b = fs.statSync(SHIM), key = a.mtimeMs + ":" + a.size + ":" + b.mtimeMs + ":" + b.size;
+  if (!page || page.key !== key) {
+    // Add the PC storage script in front of the app's own code, so a new index.html can be dropped in as it is.
+    let html = fs.readFileSync(APP, "utf8");
+    html = html.replace(/<head([^>]*)>/i, m => m + '\n<script src="/pc-storage.js"></script>');
+    page = { key, html, etag: '"' + crypto.createHash("sha1").update(html).digest("base64").slice(0, 20) + '"' };
+  }
+  return page;
 }
 function readBody(req, cb) {
   let body = "", size = 0;
@@ -78,10 +104,9 @@ function handler(req, res) {
   const [url, qs] = req.url.split("?");
   try {
     if (req.method === "GET" && (url === "/" || url === "/index.html")) {
-      // Add the PC storage script in front of the app's own code, so a new index.html can be dropped in as it is.
-      let html = fs.readFileSync(APP, "utf8");
-      html = html.replace(/<head([^>]*)>/i, m => m + '\n<script src="/pc-storage.js"></script>');
-      return send(res, 200, html, "text/html; charset=utf-8");
+      const pg = appPage();
+      if (req.headers["if-none-match"] === pg.etag) { res.writeHead(304, { "ETag": pg.etag, "Cache-Control": "no-cache" }); return res.end(); }
+      return send(res, 200, pg.html, "text/html; charset=utf-8", { "ETag": pg.etag, "Cache-Control": "no-cache" });
     }
     if (req.method === "GET" && url === "/pc-storage.js") {
       return send(res, 200, fs.readFileSync(SHIM, "utf8"), "text/javascript; charset=utf-8");
