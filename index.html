@@ -2895,10 +2895,17 @@ render();
   const nn=(L||[]).filter(x=>(x.st||"new")==="new").length,openL=(L||[]).filter(x=>x.st!=="fixed"&&x.st!=="closed"),done=(L||[]).filter(x=>x.st==="fixed"||x.st==="closed");
   const row=x=>`<article class="isi${(x.st||"new")==="new"?" isnew":""}" data-isid="${esc(x.id)}"><div class="ish"><span>${stag(x.st)} <b>${esc(x.by||"")}</b> · ${esc(brn(x))}${x.lv?" · Level "+esc(x.lv):""}</span><small>${when(x.ts)}</small></div>
    <div class="ist">${esc(x.t||"")}</div>${x.err&&x.err.length?`<details class="iserr"><summary>${x.err.length} error${x.err.length>1?"s":""} recorded on their device</summary>${x.err.map(e=>`<code>${esc(e.m)} ${esc(e.w)} (${esc(e.v||"")}, ${when(e.ts)})</code>`).join("")}</details>`:""}
+   ${x.ai||x.an?`<div class="isai"><small>Claude</small>${x.an?esc(x.an):"Asked to fix "+when(x.ai)+". To start straight away, tap Start now: it copies a message for Claude and opens Claude, then just paste and send. Otherwise Claude picks it up at the next hourly check. Nothing goes live until you approve it in Claude."}${x.ai&&x.st==="fixing"?`<div class="isb"><button data-isgo>Start now in Claude</button></div><code class="isgo" hidden>${esc(goMsg(x))}</code>`:""}</div>`:""}
    ${x.rp&&V.isrp!==x.id?`<div class="isrp"><small>Your reply</small>${esc(x.rp)}</div>`:""}${V.isrp===x.id?`<label for="isrpin" style="margin-top:8px">Reply to ${esc(x.by||"the reporter")} (they see it under Your reports in Chat)</label><textarea id="isrpin" rows="2" maxlength="1000">${esc(x.rp||"")}</textarea><div class="isb"><button data-isrps>Save reply</button><button class="sec" data-isrpx>Cancel</button></div>`:""}
-   <div class="isb">${(x.st||"new")==="new"?`<button class="sec" data-isst="seen">Mark seen</button>`:""}${x.st!=="fixing"&&x.st!=="fixed"&&x.st!=="closed"?`<button class="sec" data-isst="fixing">Being fixed</button>`:""}${x.st!=="fixed"?`<button class="sec" data-isst="fixed">Fixed</button>`:""}${x.st!=="closed"&&x.st!=="fixed"?`<button class="sec" data-isst="closed">Close</button>`:`<button class="sec" data-isst="seen">Reopen</button>`}<button class="sec" data-isrp>Reply</button><button class="sec isdel" data-isdel>Delete</button></div></article>`;
-  return `<div class="cpsec"><h2>Issues reported${nn?` <span class="isn">${nn} new</span>`:""}</h2><p>Problems sent by anyone from the Chat screen. Only you see these. Claude reads new reports, prepares a fix and asks you in Claude before anything in the app is changed.</p></div>
+   <div class="isb">${(x.st||"new")==="new"?`<button class="sec" data-isst="seen">Mark seen</button>`:""}${x.st!=="fixing"&&x.st!=="fixed"&&x.st!=="closed"?`<button class="sec" data-isst="fixing">Being fixed</button>`:""}${x.st!=="fixed"?`<button class="sec" data-isst="fixed">Fixed</button>`:""}${x.st!=="closed"&&x.st!=="fixed"?`<button class="sec" data-isst="closed">Close</button>`:`<button class="sec" data-isst="seen">Reopen</button>`}${x.st!=="fixed"&&x.st!=="closed"&&!x.ai?`<button data-isai>Send Claude to fix</button>`:""}<button class="sec" data-isrp>Reply</button><button class="sec isdel" data-isdel>Delete</button></div></article>`;
+  return `<div class="cpsec"><h2>Issues reported${nn?` <span class="isn">${nn} new</span>`:""}</h2><p>Problems sent by anyone from the Chat screen. Only you see these. Tap Send Claude to fix on a report, then Start now, and Claude prepares a fix, then asks you in Claude before anything in the app is changed. Claude also reads new reports every hour.</p></div>
   <div class="card cpe isl">${!window.__db?"Waiting for shared storage…":!L?"Loading reports…":!L.length?"No issues reported yet.":(openL.length?openL.map(row).join(""):`<p class="cpn">No open issues.</p>`)+(done.length?`<details class="isdone"><summary>Fixed and closed (${done.length})</summary>${done.slice(0,50).map(row).join("")}</details>`:"")}</div>`}
+ const CLAUDE="https://claude.ai/code/project/chan_01Lsk4K98qJ7VzGQTGkP5p33";
+ const goMsg=x=>"Send Claude to fix Atlin issue "+x.id+" ("+brn(x)+", "+(x.by||"")+"): "+String(x.t||"").slice(0,300);
+ async function goClaude(t,x){const m=goMsg(x);let ok=false;try{await navigator.clipboard.writeText(m);ok=true}catch(e){}
+  let w=null;try{w=window.open(CLAUDE,"_blank","noopener")}catch(e){}
+  const c=t.closest(".isai").querySelector(".isgo");if(c){c.hidden=false}
+  t.textContent=ok?"Copied. Paste it in Claude and send":"Copy the message below into Claude and send";if(!w&&c)c.insertAdjacentHTML("afterend",`<small style="display:block;margin-top:4px;word-break:break-all">Open Claude: ${esc(CLAUDE)}</small>`)}
  async function setIs(id,patch){const db=window.__db,o=(IS.L||[]).find(x=>x.id===id);if(!db||!o)return;const d=Object.assign({},o,patch,{up:Date.now()});delete d.id;Object.assign(o,patch);render();try{await db.doc("issues/"+id).set(d)}catch(e){}}
  /* ---- hook into the existing screens without changing them ---- */
  const basePanel=window.panelv;
@@ -2910,10 +2917,12 @@ render();
  const baseReady=window.__dbReady;window.__dbReady=function(){try{start()}catch(e){}return baseReady&&baseReady.apply(this,arguments)};
  if(window.__db)start();
  document.addEventListener("toggle",e=>{if(e.target.id==="isdet")IS.open=e.target.open},true);
- document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("#issend,[data-isst],[data-isrp],[data-isrps],[data-isrpx],[data-isdel]");if(!t)return;
+ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("#issend,[data-isst],[data-isrp],[data-isrps],[data-isrpx],[data-isdel],[data-isai],[data-isgo]");if(!t)return;
   if(t.id==="issend"){t.disabled=true;await send();t.disabled=false;return}
   if(!isCr())return;const id=(t.closest("[data-isid]")||{}).dataset;if(!id)return;const iid=id.isid;
   if(t.dataset.isst)return setIs(iid,{st:t.dataset.isst});
+  if(t.hasAttribute("data-isgo")){const o=(IS.L||[]).find(x=>x.id===iid);if(o)goClaude(t,o);return}
+  if(t.hasAttribute("data-isai"))return setIs(iid,{ai:Date.now(),st:"fixing"});
   if(t.hasAttribute("data-isrp")){V.isrp=iid;render();const r=$("isrpin");if(r)r.focus();return}
   if(t.hasAttribute("data-isrpx")){V.isrp=null;render();return}
   if(t.hasAttribute("data-isrps")){const o=(IS.L||[]).find(x=>x.id===iid)||{},r=String(($("isrpin")||{}).value||"").trim().slice(0,1000);V.isrp=null;setIs(iid,{rp:r,st:(o.st||"new")==="new"?"seen":o.st});return}
@@ -2930,6 +2939,8 @@ render();
 .ish{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}.ish small{color:var(--mu)}
 .isb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.isb button{padding:6px 10px;font-size:13px;min-height:0}
 .iserr{margin-top:6px;font-size:12px}.iserr summary{cursor:pointer;color:var(--mu)}.iserr code{display:block;font-size:11px;white-space:pre-wrap;word-break:break-all;margin-top:3px}
+.isai{margin-top:6px;border-left:3px solid var(--ac);background:var(--in);border-radius:8px;padding:6px 10px;font-size:14px;white-space:pre-wrap}.isai small{display:block;color:var(--mu);font-size:11px;font-weight:700}
+.isgo{display:block;margin-top:6px;font-size:12px;white-space:pre-wrap;word-break:break-word;user-select:all;-webkit-user-select:all;background:var(--card);border:1px dashed var(--bd);border-radius:8px;padding:6px 8px}
 .isn{display:inline-block;background:var(--ac);color:#fff;border-radius:10px;font-size:12px;padding:1px 8px;vertical-align:middle}
 .isdone summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0}.isdone .isi{margin-top:8px}
 body.cpdark .isi{border-color:#2f3138}body.cpdark .isi.isnew{border-color:#a3161c}body.cpdark .isst{background:#331214;color:#ff9a9f}
