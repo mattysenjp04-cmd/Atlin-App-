@@ -957,6 +957,8 @@ document.addEventListener("pointerdown",e=>{V.lp=false;clearTimeout(lpT);const h
 document.addEventListener("pointermove",e=>{if(Math.abs(e.clientX-lpX)+Math.abs(e.clientY-lpY)>12)clearTimeout(lpT)});
 const PINS=Object.fromEntries(brOf(BRID).p.map((x,i)=>[x,i+1]));
 const L1=new Set(["panel","chat","home","myperf","clock","deliv","pick","pickl","decant","mixing","mixq","waste","wasteform"]);
+/* After every login (and logout) show the new page from the top, in the operations app and in Accounting. */
+function loginTop(){const go=()=>{try{const c=document.querySelector("#accx .ct");if(c)c.scrollTop=0;scrollTo(0,0)}catch(e){}};go();requestAnimationFrame(go);setTimeout(go,150)}
 function showLogin(emp){
  const box=emp?`<div style="font-weight:700;font-size:18px;margin-bottom:4px">👤 Employee login</div><p class="note" style="margin:0 0 10px">Enter your 4-digit employee number</p><input id="epin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" style="text-align:center;font-size:28px;letter-spacing:10px"><p id="epinerr" class="note bad" style="min-height:20px;margin-bottom:6px"></p><button class="sec" id="lgpin" style="width:100%">🔒 Use a level PIN instead</button>`
   :`<div style="font-weight:700;font-size:18px;margin-bottom:12px">🔒 Enter PIN</div><input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" style="text-align:center;font-size:28px;letter-spacing:10px"><p id="pinerr" class="note bad" style="min-height:20px;margin-bottom:6px"></p><button class="sec" id="lgemp" style="width:100%">👤 Employee login</button>`;
@@ -971,16 +973,16 @@ function accPin(){
  $("modalroot").innerHTML=`<div id="alg" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px"><div class="card" style="width:100%;max-width:300px;text-align:center;margin:0"><div style="font-weight:700;font-size:18px;margin-bottom:4px">💼 Accounting</div><p class="note" style="margin:0 0 10px">Enter the level 3 PIN</p><input id="apin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" style="text-align:center;font-size:28px;letter-spacing:10px"><p id="apinerr" class="note bad" style="min-height:20px;margin-bottom:6px"></p><button class="sec" id="apincancel" style="width:100%">Cancel</button></div></div>`;
  const p=$("apin");if(p)p.focus()}
 function tryAccPin(v){if(PINS[v]!==3){$("apinerr").textContent=PINS[v]?"That is not the level 3 PIN":"Wrong PIN";$("apin").value="";return}
- V.elev=LV;LV=3;closeModal();V.acc=true;render()}
+ V.elev=LV;LV=3;closeModal();V.acc=true;render();loginTop()}
 function tryEmp(v){const me=empOf(v);if(!me){$("epinerr").textContent="Employee number not found at "+BRN;$("epin").value="";return}
  LV=1;ROLE=null;sss("atlin-role",null);sss("atlin-br",BRID);V.me=me;try{sessionStorage.setItem("atlin-lv","1");sessionStorage.setItem("atlin-me",me)}catch(e){}
- $("modalroot").innerHTML="";V.view="home";V.acc=false;render()}
+ $("modalroot").innerHTML="";V.view="home";V.acc=false;render();loginTop()}
 function tryPin(v){
  if(v===CREATOR||v===OWNER)return setRole(v===CREATOR?"creator":"owner");
  const l=PINS[v],me=null;
  if(!l){const o=BR.find(b=>b.p.includes(v));$("pinerr").textContent=o?"That PIN is for "+o.n+". Choose "+o.n+" above.":"Wrong PIN";$("pin").value="";return}
  LV=l;ROLE=null;sss("atlin-role",null);sss("atlin-br",BRID);V.me=me;try{sessionStorage.setItem("atlin-lv",String(l));if(me)sessionStorage.setItem("atlin-me",me);else sessionStorage.removeItem("atlin-me")}catch(e){}
- $("modalroot").innerHTML="";V.view="home";V.acc=l===3;render();
+ $("modalroot").innerHTML="";V.view="home";V.acc=l===3;render();loginTop();
 }
 function home(){
  const f=homeFull(),a=f.indexOf('<div class="logo">'),lg=f.slice(a,f.indexOf("</div>",a)+6),out=brHead()+`<div style="text-align:right"><button class="link" id="logout">🔒 Log out${LV===1?" ("+(V.me?esc(V.me):"Worker")+")":ROLE?" ("+(ROLE==="creator"?"Creator":"Owner")+")":" (Admin)"}</button></div>`+l1Card()+noticeCard();
@@ -2158,7 +2160,7 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
  else if(id==="dlclr"){csvdl("client-sales-report.csv",[["Client","Total KG","Orders","Last order","Top products (KG)"],...cGroups().map(g=>[g.n,+g.kg.toFixed(2),g.cnt,g.last,topP(g,3).map(p=>p[0]+" ("+p[1]+")").join("; ")])])}
  else if(id==="dlcla"){csvdl("client-orders.csv",[["Date","Client","Source","Product","KG"],...cRows().map(r=>[r.d,r.c,r.s,r.p,r.kg])])}
  else if(id==="dlclone"){const g=cGroups().find(x=>x.k===V.cn);if(g)csvdl("client-"+g.n.replace(/\W+/g,"-")+".csv",[["Date","Source","Product","KG"],...g.rows.map(r=>[r.d,r.s,r.p,r.kg])])}
- else if(id==="logout"){ROLE=null;V.asOwner=false;sss("atlin-role",null);V.brchg=false;LV=0;V.acc=false;V.elev=null;V.me=null;try{sessionStorage.removeItem("atlin-me")}catch(e){}try{sessionStorage.removeItem("atlin-lv")}catch(e){}V.view="home";closeModal();render()}
+ else if(id==="logout"){ROLE=null;V.asOwner=false;sss("atlin-role",null);V.brchg=false;LV=0;V.acc=false;V.elev=null;V.me=null;try{sessionStorage.removeItem("atlin-me")}catch(e){}try{sessionStorage.removeItem("atlin-lv")}catch(e){}V.view="home";closeModal();render();loginTop()}
  else if(id==="cm"){if(Date.now()-V.cmT>700)closeModal()}
  else if(id==="cmx"){closeModal()}
  else if(id==="cmren"){const c=V.cmc,nn=$("cmn").value.trim(),err=$("cmerr");
@@ -2413,7 +2415,7 @@ async function switchBranch(id,view){
 function setRole(r){
  ROLE=r;LV=3;V.me=null;V.acc=false;V.view="panel";
  sss("atlin-role",r);sss("atlin-lv","3");sss("atlin-me",null);sss("atlin-br",BRID);
- closeModal();render();scrollTo(0,0);
+ closeModal();render();loginTop();
 }
 function brHead(){const b=brOf(BRID);
  return `<div class="brh"><div><b>ATLIN CHEMICALS</b><span>📍 ${esc(BRN)} branch${b.main?" · Main":""}${ROLE==="creator"&&(LV<3||V.me)?" · Creator viewing as "+(V.me?esc(V.me):"Level "+LV):""}</span></div>${ROLE?`<button id="topanel">${ROLE==="creator"?"Creator":"Owner"} panel</button>`:""}</div>`}
@@ -2590,7 +2592,7 @@ function loginAsSec(){
 function loginAs(br,lv,me,view){
  if(view==="owner"){V.asOwner=true;V.view="panel";LV=3;V.me=null;V.acc=false;sss("atlin-lv","3");sss("atlin-me",null);render();scrollTo(0,0);return}
  V.asOwner=false;sss("atlin-lv",String(lv));sss("atlin-me",me||null);
- if(br===BRID){LV=lv;V.me=me||null;V.acc=view==="acc";V.view="home";render();scrollTo(0,0)}
+ if(br===BRID){LV=lv;V.me=me||null;V.acc=view==="acc";V.view="home";render();loginTop()}
  else switchBranch(br,view==="acc"?"acc":"home")}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-labr],[data-la],[data-lae],#lacr");if(!t||ROLE!=="creator")return;
  if(t.id==="lacr"){V.asOwner=false;render();scrollTo(0,0);return}
