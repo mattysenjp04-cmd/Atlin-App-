@@ -3438,4 +3438,122 @@ var Motion=(()=>{var G=Object.defineProperty;var Oe=Object.getOwnPropertyDescrip
  const mr=document.getElementById("modalroot");
  if(mr&&window.MutationObserver)new MutationObserver(ms=>{for(const m of ms)if(mr.firstElementChild&&[...m.addedNodes].includes(mr.firstElementChild)){pop(mr);break}}).observe(mr,{childList:true});
 })();
+</script>
+<script>
+/* ================= SWIPE AWAY NOTIFICATIONS =================
+   On the home screen, swipe a notification card left or right (or drag it with the mouse on a PC).
+   It leaves the home screen, an Undo button shows for a few seconds, and the notification is kept
+   at the top of the section it belongs to (Order sheet, QC, Truck stop, Expiry report, Vehicles, Chat),
+   with a "Show on home again" link. If the notification changes (for example a new product runs low),
+   it comes back to the home screen by itself. Swiped notifications are remembered per login on this device.
+   It never changes stock or any other data. */
+(function(){
+ const SEC={
+  low:{n:"Order sheet",v:"orders",g:()=>alerts()},
+  drop:{n:"Order sheet",v:"orders",g:()=>dropAlert()},
+  qc:{n:"QC",v:"qc",g:()=>qcAlert()},
+  truck:{n:"Truck stop",v:"trkload",g:()=>truckAlert()},
+  exp:{n:"Expiry report",v:"expiry",g:()=>expAlert()},
+  veh:{n:"Vehicles",v:"veh",g:()=>typeof window.vehAlert==="function"?window.vehAlert():""},
+  notice:{n:"Chat",v:"chat",g:()=>noticeCard()},
+  l1dm:{n:"Chat",v:"chat",g:()=>l1Card()}
+ };
+ const KEY=()=>{try{return "atlin-nfx:"+whoId()}catch(e){return "atlin-nfx"}};
+ const load=()=>{try{return JSON.parse(localStorage.getItem(KEY())||"{}")||{}}catch(e){return {}}};
+ const store=o=>{try{Object.keys(o).length?localStorage.setItem(KEY(),JSON.stringify(o)):localStorage.removeItem(KEY())}catch(e){}};
+ const txt=el=>(el.textContent||"").replace(/\s+/g," ").trim();
+ function kind(el){
+  if(!el||!el.classList||!el.classList.contains("nt"))return null;
+  if(el.matches("[data-goqc]"))return "qc";
+  if(el.matches("[data-gotr]"))return "truck";
+  if(el.matches("[data-goexp]"))return "exp";
+  if(el.id==="ntcard")return "notice";
+  if(el.id==="l1dm")return "l1dm";
+  const h=el.querySelector(".ntt"),t=h?txt(h):"";
+  if(/^! Low stock/.test(t))return "low";
+  if(/^Order notification/.test(t))return "drop";
+  if(/^! Vehicles/.test(t))return "veh";
+  return null;
+ }
+ function sig(k,el){
+  try{
+   if(k==="low"||k==="drop"||k==="veh")return [...el.querySelectorAll("[data-id],[data-vgo]")].map(x=>x.dataset.id||x.dataset.vgo).sort().join(",");
+   if(k==="exp"){const thr=+S.cfg.expDays||60;return expiryRows().rows.filter(r=>r.days<=thr).map(r=>(r.it&&r.it.id)+"|"+r.bn+"|"+r.exp).sort().join(",")}
+   if(k==="truck")return "tr|"+JSON.stringify((S.tr&&S.tr.lines)||[])+"|"+(S.tr&&S.tr.mailed?1:0);
+  }catch(e){}
+  return txt(el);
+ }
+ function cur(k){let h="";try{h=SEC[k].g()||""}catch(e){}if(!h)return null;
+  const t=document.createElement("template");t.innerHTML=h;const el=t.content.firstElementChild;return el&&kind(el)===k?{h,el,s:sig(k,el)}:null}
+ const onHome=()=>LV&&!(LV===3&&V.acc)&&(V.view==="home"||(V.view==="panel"&&!ROLE));
+
+ /* ---------- toast with Undo ---------- */
+ let tt=null;
+ function toast(msg,undo){
+  let el=document.getElementById("nftoast");
+  if(!el){el=document.createElement("div");el.id="nftoast";el.setAttribute("role","status");
+   el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);z-index:96;max-width:min(560px,calc(100% - 24px));width:max-content;background:#1f2937;color:#fff;border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.25);padding:10px 12px 10px 16px;font:15px/1.35 system-ui,-apple-system,sans-serif;display:none;gap:14px;align-items:center";
+   document.body.appendChild(el)}
+  const sb=document.getElementById("syncbar"),up=sb&&sb.style.display!=="none"&&sb.offsetHeight?sb.offsetHeight+20:0;
+  el.style.bottom=`calc(${16+up}px + env(safe-area-inset-bottom,0px))`;
+  el.innerHTML=`<span>${esc(msg)}</span>`+(undo?`<button id="nfundo" style="background:none;border:0;color:#93c5fd;font-weight:700;font-size:15px;padding:6px 8px;cursor:pointer">Undo</button>`:"");
+  el.style.display="flex";
+  const b=document.getElementById("nfundo");if(b)b.onclick=()=>{hide();undo()};
+  clearTimeout(tt);tt=setTimeout(hide,undo?6000:2500);
+  function hide(){clearTimeout(tt);el.style.display="none"}
+ }
+
+ /* ---------- after every screen draw ---------- */
+ function post(){
+  const a=document.getElementById("app");if(!a||a.style.display==="none"||!LV)return;
+  const R=load();let ch=false;
+  if(onHome()){
+   const seen={};let last=null,any=false;
+   [...a.children].forEach(el=>{const k=kind(el);if(!k)return;const s=sig(k,el);seen[k]=1;
+    if(R[k]&&R[k].s===s){el.remove();return}
+    if(R[k]){delete R[k];ch=true}
+    el.dataset.nfk=k;el.dataset.nfs=s;el.style.touchAction="pan-y";el.style.userSelect="none";el.style.webkitUserSelect="none";last=el;any=true});
+   Object.keys(R).forEach(k=>{if(seen[k]||!SEC[k])return;const c=cur(k);if(!c||c.s!==R[k].s){delete R[k];ch=true}});
+   if(any&&!lsg("atlin-nf-hint")&&last){const p=document.createElement("p");p.className="note";p.id="nfhint";p.style.cssText="margin:-4px 0 10px;font-size:13px";p.textContent="Tip: swipe a notification sideways to move it to its section.";last.after(p)}
+  }else{
+   Object.keys(R).forEach(k=>{const S_=SEC[k];if(!S_||S_.v!==V.view)return;const c=cur(k);if(!c||c.s!==R[k].s)return;
+    const strip=document.createElement("div");strip.className="nfmv";
+    strip.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 4px;font-size:13px;color:var(--mu)";
+    strip.innerHTML=`<span>Swiped from your home screen</span><button class="link" data-nfback="${k}" style="padding:4px 0;font-weight:600">Show on home again</button>`;
+    const there=[...a.querySelectorAll(".card.nt")].find(x=>kind(x)===k);
+    if(there){there.before(strip);return}
+    const h=a.querySelector("h1");if(h)h.after(strip);else a.prepend(strip);
+    strip.after(c.el)});
+  }
+  if(ch)store(R);
+ }
+ const base=window.render;
+ if(typeof base==="function")window.render=function(){const r=base.apply(this,arguments);try{post()}catch(e){}return r};
+
+ /* ---------- swipe ---------- */
+ let sw=null,justSw=0;
+ const reset=c=>{c.style.transition="transform .2s ease,opacity .2s ease";c.style.transform="";c.style.opacity=""};
+ function dismiss(c,dir){
+  const k=c.dataset.nfk,s=c.dataset.nfs,R=load();R[k]={s,t:Date.now()};store(R);lss("atlin-nf-hint","1");
+  const w=c.offsetWidth||320;c.style.transition="transform .22s ease,opacity .22s ease";c.style.transform=`translateX(${dir*(w+40)}px)`;c.style.opacity="0";
+  setTimeout(()=>{const h=c.offsetHeight;c.style.overflow="hidden";c.style.height=h+"px";c.offsetHeight;
+   c.style.transition="height .2s ease,margin .2s ease,padding .2s ease";c.style.height="0px";c.style.marginTop="0px";c.style.marginBottom="0px";c.style.paddingTop="0px";c.style.paddingBottom="0px";c.style.borderWidth="0px";
+   setTimeout(()=>{c.remove();const hn=document.getElementById("nfhint");if(hn&&!document.querySelector("[data-nfk]"))hn.remove()},210)},220);
+  toast("Moved to "+SEC[k].n,()=>{const R2=load();delete R2[k];store(R2);if(onHome())render()});
+ }
+ document.addEventListener("pointerdown",e=>{const c=e.target.closest&&e.target.closest("[data-nfk]");if(!c||(e.button||0)!==0||!onHome())return;
+  sw={c,x:e.clientX,y:e.clientY,id:e.pointerId,on:false,dx:0,t:0}},true);
+ document.addEventListener("pointermove",e=>{if(!sw||e.pointerId!==sw.id)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
+  if(!sw.on){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){sw=null;return}if(Math.abs(dx)<10)return;
+   sw.on=true;sw.t=Date.now();sw.x0=dx;try{sw.c.setPointerCapture(e.pointerId)}catch(_){}sw.c.style.transition="none"}
+  sw.dx=dx;const w=sw.c.offsetWidth||320;sw.c.style.transform=`translateX(${dx}px)`;sw.c.style.opacity=String(Math.max(.3,1-Math.abs(dx)/w*0.9));
+  if(e.cancelable)e.preventDefault()},{passive:false});
+ document.addEventListener("pointerup",e=>{if(!sw||e.pointerId!==sw.id)return;const s=sw;sw=null;if(!s.on)return;justSw=Date.now();
+  const w=s.c.offsetWidth||320,ms=Math.max(1,Date.now()-s.t),v=Math.abs(s.dx-s.x0)/ms;
+  if(Math.abs(s.dx)>w*0.35||(Math.abs(s.dx)>60&&v>0.6))dismiss(s.c,s.dx>0?1:-1);else reset(s.c)});
+ document.addEventListener("pointercancel",e=>{if(!sw||e.pointerId!==sw.id)return;const s=sw;sw=null;if(s.on)reset(s.c)});
+ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-nfk]");if(t&&Date.now()-justSw<450){e.stopPropagation();e.preventDefault()}},true);
+ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-nfback]");if(!b)return;e.stopPropagation();
+  const k=b.dataset.nfback,R=load();delete R[k];store(R);render();toast("Back on the home screen")},true);
+})();
 </script></body></html>
