@@ -373,8 +373,8 @@ function alerts(){
  return `<div class="card nt"><div class="ntt" style="margin-bottom:6px">! Low stock: ${l.length} to order</div>`+l.map(x=>`<div class="h" data-id="${x.i.id}" style="cursor:pointer"><span>${esc(x.i.n)} <small class="mu">${esc(x.i.c)}</small></span><span class="${x.s.left<1?"bad":"wa"}">${crit(x.s)?"":""}${x.s.on} left · order ${x.s.ord}</span></div>`).join("")+`</div>`;
 }
 function homeFull(){
- let out=`<div class="logo"><img alt="Atlin Chemicals" src="${LOGO}"><h1>Atlin App Production</h1></div><div class="bar"><button class="sec" id="clkbtn">Worker clock in</button></div><div class="bar"><button class="sec" id="delbtn">Delivery</button></div>${board()}<div class="bar"><button id="stockbtn" style="font-size:18px;padding:14px">Stock</button><button id="trkbtn" style="font-size:18px;padding:14px">Truck stop</button></div><div class="bar"><button class="sec" id="orders">Order sheet${(()=>{const n=new Set([...S.items.filter(i=>stat(i).ord>0).map(i=>i.id),...drops().map(d=>d.it.id)]).size;return n?" ("+n+")":""})()}</button><button class="sec" id="report">Reports</button><button class="sec" id="settings">Settings</button></div><div class="bar"><button class="sec" id="empbtn">Employees</button></div><div class="bar"><button class="sec" id="wstbtn">Waste</button><button class="sec" id="retbtn">↩ Stock returns</button></div><div class="bar"><button id="srbtn">Sales rep</button><button id="pkbtn">Picking list${(()=>{const n=(S.pick||[]).filter(p=>!p.doneBy).length;return n?" ("+n+")":""})()}</button><button id="clbtn">Clients</button></div><div class="bar"><button id="decbtn">Decanting</button><button id="mixbtn">Mixing</button><button id="qcbtn">QC${(()=>{const n=(S.mix||[]).filter(m=>!m.qc).length+pkQcWait().length;return n?" ("+n+")":""})()}</button></div><div class="bar"><button id="mqbtn">Mixing quantities</button></div>
- ${expAlert()}${truckAlert()}${dropAlert()}${qcAlert()}${alerts()}`;
+ let out=`<div class="logo"><img alt="Atlin Chemicals" src="${LOGO}"><h1>Atlin App Production</h1></div><div class="bar"><button class="sec" id="clkbtn">Worker clock in</button></div><div class="bar"><button class="sec" id="delbtn">Delivery</button></div>${board()}<div class="bar"><button id="stockbtn" style="font-size:18px;padding:14px">Stock</button><button id="trkbtn" style="font-size:18px;padding:14px">Truck stop</button></div><div class="bar"><button class="sec" id="orders">Order sheet${(()=>{const n=new Set([...S.items.filter(i=>stat(i).ord>0).map(i=>i.id),...drops().map(d=>d.it.id)]).size;return n?" ("+n+")":""})()}</button><button class="sec" id="report">Reports</button><button class="sec" id="settings">Settings</button></div><div class="bar"><button class="sec" id="empbtn">Employees</button><button class="sec" id="vehbtn">Vehicles${typeof vehBadge==="function"?vehBadge():""}</button></div><div class="bar"><button class="sec" id="wstbtn">Waste</button><button class="sec" id="retbtn">↩ Stock returns</button></div><div class="bar"><button id="srbtn">Sales rep</button><button id="pkbtn">Picking list${(()=>{const n=(S.pick||[]).filter(p=>!p.doneBy).length;return n?" ("+n+")":""})()}</button><button id="clbtn">Clients</button></div><div class="bar"><button id="decbtn">Decanting</button><button id="mixbtn">Mixing</button><button id="qcbtn">QC${(()=>{const n=(S.mix||[]).filter(m=>!m.qc).length+pkQcWait().length;return n?" ("+n+")":""})()}</button></div><div class="bar"><button id="mqbtn">Mixing quantities</button></div>
+ ${typeof vehAlert==="function"?vehAlert():""}${expAlert()}${truckAlert()}${dropAlert()}${qcAlert()}${alerts()}`;
  return out;
 }
 function stock(){
@@ -1031,7 +1031,7 @@ document.addEventListener("pointerdown",e=>{V.lp=false;clearTimeout(lpT);const h
 ["pointerup","pointercancel"].forEach(n=>document.addEventListener(n,()=>clearTimeout(lpT)));
 document.addEventListener("pointermove",e=>{if(Math.abs(e.clientX-lpX)+Math.abs(e.clientY-lpY)>12)clearTimeout(lpT)});
 const PINS=Object.fromEntries(brOf(BRID).p.map((x,i)=>[x,i+1]));
-const L1=new Set(["panel","chat","home","myperf","clock","deliv","pick","pickl","decant","mixing","mixq","waste","wasteform"]);
+const L1=new Set(["panel","chat","home","veh","myperf","clock","deliv","pick","pickl","decant","mixing","mixq","waste","wasteform"]);
 /* After every login (and logout) show the new page from the top, in the operations app and in Accounting. */
 function loginTop(){const go=()=>{try{const c=document.querySelector("#accx .ct");if(c)c.scrollTop=0;scrollTo(0,0)}catch(e){}};go();requestAnimationFrame(go);setTimeout(go,150)}
 function showLogin(emp){
@@ -1064,7 +1064,7 @@ function home(){
  if(LV!==1){const ab=LV===3?`<div class="bar"><button id="accbtn" style="font-size:17px;padding:14px">Open Accounting</button></div>`:`<div class="bar"><button id="acc2btn" style="font-size:17px;padding:14px">Accounting <small style="opacity:.85">· level 3 PIN</small></button></div>`,k=f.indexOf('<div class="bar"><button id="stockbtn"');const cb=`<div class="bar"><button class="sec" id="chatbtn">Chat${chatBadge()}</button></div>`;return out+(k<0?ab+cb+f:f.slice(0,k)+ab+cb+f.slice(k))}
  const n=(S.pick||[]).filter(p=>!p.doneBy).length,b=(id,t)=>`<div class="bar"><button id="${id}" style="font-size:18px;padding:18px">${t}</button></div>`;
  const g=L=>{L=L.filter(Boolean);return `<div class="l1g">`+L.map(([id,t],i)=>`<button id="${id}"${L.length%2&&i===L.length-1?' class="l1w"':""}>${t}</button>`).join("")+`</div>`};
- return out+lg+g([["clkbtn","Worker clock in"],["delbtn","Delivery"]])+board()+g([["pkbtn","Picking list"+(n?" ("+n+")":"")],["decbtn","Decanting"],["mixbtn","Mixing"],["mqbtn","Mixing quantities"],["wstbtn","Waste"],V.me?["myperfbtn","My performance"]:null,["chatbtn","Chat"+chatBadge()]]);
+ return out+lg+g([["clkbtn","Worker clock in"],["delbtn","Delivery"]])+board()+g([["pkbtn","Picking list"+(n?" ("+n+")":"")],["decbtn","Decanting"],["mixbtn","Mixing"],["mqbtn","Mixing quantities"],["wstbtn","Waste"],["vehbtn","Vehicles"+(typeof vehBadge==="function"?vehBadge():"")],V.me?["myperfbtn","My performance"]:null,["chatbtn","Chat"+chatBadge()]]);
 }
 const tm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
 function wstat(n){
@@ -2017,7 +2017,7 @@ function pkInit(){document.querySelectorAll("#pls .pkr").forEach(pkCalc)}
 /* Speed: while one screen is being drawn, each product's stock figures are worked out once and reused (the data cannot change mid-draw). */
 function render(){const own=!STC;if(own)STC=new Map();try{return renderView()}finally{if(own)STC=null}}
 function renderView(){if(window.__syncSeen)window.__syncSeen();document.body.classList.remove("cpdark");const a=document.getElementById("app"),axx=document.getElementById("accx");if(axx)axx.style.display="none";a.style.display="";if(LV===3&&V.acc){a.style.display="none";axx.style.display="block";accRender();return}if(!LV){a.innerHTML="";if(!document.getElementById("pin"))showLogin();return}if(LV===1&&!L1.has(V.view))V.view="home";const fid=document.activeElement&&(document.activeElement.id==="search"||document.activeElement.id==="clq"||document.activeElement.id==="wsearch")?document.activeElement.id:null;
- a.innerHTML=V.view==="panel"?(ROLE?panelv():home()):V.view==="chat"?chatv():V.view==="home"?home():V.view==="stock"?stock():V.view==="item"?detail():V.view==="add"?addview():V.view==="reports"?reports():V.view==="report"?report():V.view==="decant"?decant():V.view==="decrep"?decrep():V.view==="mixing"?mixing():V.view==="mixq"?mixqv():V.view==="myperf"?(LV===1&&V.me?myperfv():home()):V.view==="emps"?(LV>=2?empv():home()):V.view==="mixqc"?mixqc():V.view==="mixrep"?mixrep():V.view==="qc"?qcview():V.view==="pkqc"?pkqcv():V.view==="qcrep"?qcrepv():V.view==="sales"?salesrep():V.view==="salesrpt"?salesrpt():V.view==="clock"?clockv():V.view==="deliv"?delivv():V.view==="drvrep"?drvrepv():V.view==="perf"?perfv():V.view==="clients"?clientsv():V.view==="client"?clientv():V.view==="pick"?pickv():V.view==="waste"?wastev():V.view==="ret"?retv():V.view==="expiry"?expv():V.view==="wasteform"?wasteformv():V.view==="pickc"?pickcv():V.view==="waord"?(LV>=2?waordv():pickv()):V.view==="pickl"?picklv():V.view==="pickrep"?pickrepv():V.view==="truck"?trkmenu():V.view==="truckin"?truckv():V.view==="trkload"?trkloadv():V.view==="trkrep"?trkrepv():V.view==="workers"?wkview():V.view==="orders"?orders():settings();
+ a.innerHTML=V.view==="panel"?(ROLE?panelv():home()):V.view==="veh"?(typeof vehv==="function"?vehv():home()):V.view==="chat"?chatv():V.view==="home"?home():V.view==="stock"?stock():V.view==="item"?detail():V.view==="add"?addview():V.view==="reports"?reports():V.view==="report"?report():V.view==="decant"?decant():V.view==="decrep"?decrep():V.view==="mixing"?mixing():V.view==="mixq"?mixqv():V.view==="myperf"?(LV===1&&V.me?myperfv():home()):V.view==="emps"?(LV>=2?empv():home()):V.view==="mixqc"?mixqc():V.view==="mixrep"?mixrep():V.view==="qc"?qcview():V.view==="pkqc"?pkqcv():V.view==="qcrep"?qcrepv():V.view==="sales"?salesrep():V.view==="salesrpt"?salesrpt():V.view==="clock"?clockv():V.view==="deliv"?delivv():V.view==="drvrep"?drvrepv():V.view==="perf"?perfv():V.view==="clients"?clientsv():V.view==="client"?clientv():V.view==="pick"?pickv():V.view==="waste"?wastev():V.view==="ret"?retv():V.view==="expiry"?expv():V.view==="wasteform"?wasteformv():V.view==="pickc"?pickcv():V.view==="waord"?(LV>=2?waordv():pickv()):V.view==="pickl"?picklv():V.view==="pickrep"?pickrepv():V.view==="truck"?trkmenu():V.view==="truckin"?truckv():V.view==="trkload"?trkloadv():V.view==="trkrep"?trkrepv():V.view==="workers"?wkview():V.view==="orders"?orders():settings();
  if(V.view==="pickc"||V.view==="waord")pkInit();
  if(V.view==="truckin")thint();
  if(V.view==="trkload"&&V.autoMail){V.autoMail=false;const m=document.getElementById("mailbtn");if(m)try{m.click()}catch(e){}}
@@ -2399,8 +2399,8 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
 });
 /* ---------- shared storage: every device reads and writes the artifact's db ---------- */
 {
- const LISTS=["items","bk","dec","mix","waste","returns","pick","truck","orders","trips","clock","acc.docs","acc.exp","acc.cust","acc.supp","acc.emps","acc.runs","acc.vatpay","acc.xitems"],LSET=new Set(LISTS);
- const SAFE=new Set(["home","pickl","stock","orders","reports","report","decrep","mixrep","qc","qcrep","salesrpt","perf","clients","client","pick","pickrep","truck","trkrep","workers","expiry","drvrep","mixq"]);
+ const LISTS=["items","bk","dec","mix","waste","returns","pick","truck","orders","trips","clock","acc.docs","acc.exp","acc.cust","acc.supp","acc.emps","acc.runs","acc.vatpay","acc.xitems","veh"],LSET=new Set(LISTS);
+ const SAFE=new Set(["home","veh","pickl","stock","orders","reports","report","decrep","mixrep","qc","qcrep","salesrpt","perf","clients","client","pick","pickrep","truck","trkrep","workers","expiry","drvrep","mixq"]);
  const okSeg=s=>/^[A-Za-z0-9_\-.~:@+]{1,120}$/.test(s)&&s!=="."&&s!=="..";
  const hsh=s=>{let a=2166136261,b=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=(Math.imul(b,33)^c)|0}return (a>>>0).toString(36)+(b>>>0).toString(36)};
  const keyOf=(p,r)=>{if(p==="clock")return "c"+hsh((r.worker||"")+"|"+(r.d||""));const id=r&&r.id!=null?String(r.id):"";return okSeg(id)?id:"h"+hsh(id||JSON.stringify(r))};
@@ -2536,7 +2536,7 @@ function panelv(){
  const cnt=id=>D.rows.filter(r=>r.b===id).length,nb=chatBadge(1).replace(/<[^>]+>/g,"").trim();
  let o=`<div class="cp"><header class="cph"><div class="cpt"><img alt="Atlin Chemicals" src="${LOGO}"><div><p class="cpk">Atlin Chemicals</p><h1>${cr?"Creator panel":"Owner panel"}</h1></div>${V.asOwner&&ROLE==="creator"?`<button id="lacr" class="cpo">Back to Creator</button>`:`<button id="logout" class="cpo">Log out</button>`}</div>${V.asOwner&&ROLE==="creator"?`<p class="cpv">You are viewing the Owner panel as Creator.</p>`:""}
  <div class="cps"><div><b>${BR.length}</b><span>Branches</span></div><div><b>${cr?(ok?D.rows.length:"…"):"Full"}</b><span>${cr?"Employees":"Access"}</span></div><div><b>${esc(BRC[BRID])}</b><span>Loaded now</span></div></div></header>
- <button id="chatbtn" class="cpc"><span><b>Company chat</b><small>All branches and each branch room</small></span><em>${nb?esc(nb):"Open"}</em></button>${cr?loginAsSec():""}${cr?"":ownDl()+alertSec()+salesSec()+stockSec()}
+ <button id="chatbtn" class="cpc"><span><b>Company chat</b><small>All branches and each branch room</small></span><em>${nb?esc(nb):"Open"}</em></button>${cr?loginAsSec():""}${cr?"":ownDl()+alertSec()+(typeof vehSec==="function"?vehSec():"")+salesSec()+stockSec()}
  <div class="cpsec"><h2>Branches</h2><p>${cr?"Open a branch to view and change its stock, workers, reports and settings. You are signed in with full access.":"Open a branch to see its stock levels and reports. You are signed in with full access."}</p></div><div class="cpg">`;
  BR.forEach(b=>{const on=b.id===BRID;o+=`<article class="cpb${on?" on":""}"><div class="cpbh"><span class="cpi">${BRC[b.id]}</span><div><h3>${esc(b.n)}</h3><p>${b.main?"Main branch":"Branch"}${cr&&ok?" · "+cnt(b.id)+" employee"+(cnt(b.id)===1?"":"s"):""}${on?` · <i>open on this device</i>`:""}</p></div></div>
  ${cr?`<div class="cpp">${b.p.map((x,k)=>`<div><span>Level ${k+1}</span><b>${x}</b><small>${LVN[k]}</small></div>`).join("")}</div>`:""}
@@ -2564,7 +2564,7 @@ async function xCol(db,path){
 async function exportAll(){
  const m=$("xmsg")||{},db=window.__db,say=t=>{m.textContent=t};
  if(!db)return say("Shared storage is not connected yet. Wait a moment and try again.");
- const LS=["items","bk","dec","mix","waste","returns","pick","truck","orders","trips","clock","acc.docs","acc.exp","acc.cust","acc.supp","acc.emps","acc.runs","acc.vatpay","acc.xitems"];
+ const LS=["items","bk","dec","mix","waste","returns","pick","truck","orders","trips","clock","acc.docs","acc.exp","acc.cust","acc.supp","acc.emps","acc.runs","acc.vatpay","acc.xitems","veh"];
  const out={format:"atlin-export",version:1,exportedAt:new Date().toISOString(),branches:{},chat:{},dmi:[]};
  try{
   for(const b of BR){say("Reading "+b.n+"…");const P=BRP(b.id),v={},lists={};
@@ -2752,7 +2752,7 @@ document.addEventListener("toggle",e=>{const g=e.target;if(!g.matches||!g.matche
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("#lgall");if(!t)return;const all=[...document.querySelectorAll("#dirl details[data-k]")],open=!all.every(d=>d.open);V.lgo={};all.forEach(d=>{d.open=open;V.lgo[d.dataset.k]=open});t.textContent=open?"Collapse all":"Expand all"});
 /* ---- live branch data for the owner panel ---- */
 const LIVE={on:false,B:{},t:null};
-const LVL=["items","bk","dec","mix","truck","waste","returns","pick","acc.docs"];
+const LVL=["items","bk","dec","mix","truck","waste","returns","pick","acc.docs","veh"];
 function liveReady(){return BR.every(b=>b.id===BRID||(LIVE.B[b.id]&&(LIVE.B[b.id]._ok||LIVE.B[b.id]._err)))}
 function liveLoad(f){if(!window.__db){SL.st=SK.st="wait";if(V.view==="panel")render();return}if(LIVE.on&&f)BR.forEach(b=>{const X=LIVE.B[b.id];if(b.id!==BRID&&X&&X._at&&Date.now()-X._at>3000)liveFetch(b)});liveStart();liveApply()}
 async function liveFetch(b,tries){
@@ -3194,6 +3194,178 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
  document.addEventListener("click",e=>{if(!e.target.closest||!e.target.closest("#savetruck")||!g("scanres")||!SC)return;const it=S.items.find(i=>i.id===(g("tp")||{}).value);if(!it)return;
   if(SC.code&&it.gtin!==SC.code){S.items.forEach(i=>{if(i.gtin===SC.code)delete i.gtin});it.gtin=SC.code}
   if(SC.nm&&SC.nm.length>=4&&SC.pid!==it.id){S.items.forEach(i=>{if(i.scn)i.scn=i.scn.filter(n=>n!==SC.nm)});it.scn=[SC.nm,...(it.scn||[])].slice(0,5)}},true);
+})();
+</script>
+<script>
+/* ================= VEHICLES =================
+   Each branch keeps its own vehicles (S.veh, shared like the other lists). A vehicle has its VIN, registration number,
+   who it is registered to, the licence disk expiry (with the 21-day grace period after it) and km readings.
+   The km readings give the average km per day, which works out when the next service is due.
+   Level 1 can add vehicles and log km. Level 2 and up can also edit, record a service and delete.
+   The Owner panel shows every branch's vehicles. */
+(function(){
+ const GRACE=21,SOON=30,KSOON=1000,DSOON=14;
+ const VL=()=>Array.isArray(S.veh)?S.veh:(S.veh=[]);
+ const dOf=s=>new Date(s+"T12:00:00");
+ const dDiff=(a,b)=>Math.round((dOf(b)-dOf(a))/864e5);
+ const nice=s=>{if(!s)return "";const d=dOf(s);return d.getDate()+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]+" "+d.getFullYear()};
+ const kms=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g," ")+" km";
+ const pl=(n,w)=>n+" "+w+(n===1?"":"s");
+ const isD=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"");
+ const kmNum=s=>{const n=parseFloat(String(s||"").replace(/[\s,]/g,""));return isFinite(n)?n:NaN};
+ const who=()=>V.me||(ROLE?(ROLE==="creator"?"Creator":"Owner"):"Level "+LV);
+ const desc=v=>[v.mk].filter(Boolean).join(" ");
+
+ /* licence disk: valid, expires soon, expired but inside the 21-day grace period, grace period over */
+ function disk(v,t){t=t||today();if(!isD(v.disk))return {c:"mu",k:0,o:9,s:"No licence disk date",b:"No disk date"};
+  const d=dDiff(t,v.disk),ge=adDays(v.disk,GRACE),gl=dDiff(t,ge);
+  if(d>SOON)return {c:"ok",k:0,o:8,s:"Licence disk valid until "+nice(v.disk),b:"Disk valid"};
+  if(d>=0)return {c:"wa",k:1,o:4,s:(d===0?"Licence disk expires today":"Licence disk expires in "+pl(d,"day"))+" ("+nice(v.disk)+")",b:d===0?"Disk expires today":"Disk expires in "+pl(d,"day")};
+  if(gl>=0)return {c:"bad",k:2,o:2,s:"Licence disk expired "+nice(v.disk)+". Grace period ends "+nice(ge)+" ("+(gl===0?"today":pl(gl,"day")+" left")+")",b:"Disk in grace period, "+(gl===0?"last day":pl(gl,"day")+" left")};
+  return {c:"bad",k:3,o:1,s:"Licence disk expired "+nice(v.disk)+" and the 21-day grace period ended "+nice(ge)+". Renew it before the vehicle is driven",b:"Disk grace period over"}}
+
+ /* km readings and service */
+ const rd=v=>(v.km||[]).filter(x=>isD(x.d)&&isFinite(+x.km)).slice().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.km-b.km);
+ const curKm=v=>{const r=rd(v);return r.length?+r[r.length-1].km:null};
+ function rate(v){const r=rd(v);if(r.length<2)return null;const L=r[r.length-1];let F=r[0];
+  const rec=r.filter(x=>dDiff(x.d,L.d)<=120);if(rec.length>=2&&dDiff(rec[0].d,L.d)>=7)F=rec[0];
+  const days=dDiff(F.d,L.d);if(days<1)return null;const k=(L.km-F.km)/days;return k>0?k:null}
+ function svc(v,t){t=t||today();const iv=+v.svcInt||0,mo=+v.svcMo||0,cur=curKm(v),r=rate(v),hasK=v.svcKm!==""&&v.svcKm!=null&&isFinite(+v.svcKm);
+  const base={c:"mu",k:0,o:9,cur,r};
+  if(!(iv>0)&&!(mo>0))return Object.assign(base,{s:"Set a service interval to see the next service",b:"No service interval"});
+  const nk=iv>0&&hasK?+v.svcKm+iv:null,left=nk!=null&&cur!=null?nk-cur:null;
+  let dk=null;if(left!=null&&left>0&&r)dk=adDays(t,left/r);
+  let dt=null;if(mo>0&&isD(v.svcD)){const d=dOf(v.svcD);d.setMonth(d.getMonth()+mo);dt=ymd(d)}
+  const due=[dk,dt].filter(Boolean).sort()[0]||null,dl=due?dDiff(t,due):null;
+  const parts=[];if(nk!=null)parts.push("at "+kms(nk)+(left!=null&&left>0?" ("+kms(left)+" to go)":""));if(due)parts.push((dl<0?"was due ":"around ")+nice(due));
+  const o=Object.assign(base,{nk,left,due,dl});
+  if(iv>0&&!hasK&&!dt)return Object.assign(o,{s:"Enter the km at the last service to work out the next one",b:"Last service km missing"});
+  if(left!=null&&left<=0)return Object.assign(o,{c:"bad",k:2,o:2,s:"Service overdue by "+kms(-left)+" (was due at "+kms(nk)+")",b:"Service overdue"});
+  if(dl!=null&&dl<0)return Object.assign(o,{c:"bad",k:2,o:2,s:"Service overdue since "+nice(due),b:"Service overdue"});
+  if((left!=null&&left<=KSOON)||(dl!=null&&dl<=DSOON))return Object.assign(o,{c:"wa",k:1,o:5,s:"Service due soon: "+parts.join(", "),b:"Service due soon"});
+  return Object.assign(o,{c:"ok",k:0,o:8,s:parts.length?"Next service "+parts.join(", "):"Log km to see the next service",b:"Service OK"})}
+ const need=v=>disk(v).k>0||svc(v).k>0;
+ const urg=v=>Math.min(disk(v).o,svc(v).o);
+ const sorted=L=>L.slice().sort((a,b)=>urg(a)-urg(b)||String(a.reg).localeCompare(String(b.reg)));
+
+ window.vehBadge=()=>{const n=VL().filter(need).length;return n?" ("+n+")":""};
+ window.vehAlert=()=>{const L=sorted(VL().filter(need));if(!L.length)return "";
+  return `<div class="card nt"><div class="ntt" style="margin-bottom:6px">! Vehicles: ${L.length} need${L.length===1?"s":""} attention</div>`+L.map(v=>{const d=disk(v),s=svc(v);return `<div class="h" data-vgo="${esc(v.id)}" style="cursor:pointer"><span><b>${esc(v.reg)}</b> <small class="mu">${esc(desc(v))}</small></span><span style="text-align:right">${d.k?`<span class="${d.c}">${esc(d.b)}</span>`:""}${d.k&&s.k?"<br>":""}${s.k?`<span class="${s.c}">${esc(s.b)}</span>`:""}</span></div>`}).join("")+`</div>`};
+
+ const msg=()=>V.vmsg?`<div class="card nt">${esc(V.vmsg)}</div>`:"";
+ const fld=(lab,id,val,ex)=>`<div><label for="${id}">${lab}</label><input id="${id}" value="${esc(val==null?"":val)}" ${ex||""}></div>`;
+
+ function list(){const L=sorted(VL());
+  let o=`<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Vehicles <small class="mu" style="font-size:13px">${pl(L.length,"vehicle")} at ${esc(BRN)}</small></h1>${msg()}<button data-vh="add" style="width:100%;margin-bottom:12px">+ Add vehicle</button>`;
+  if(!L.length)o+=`<p class="note">No vehicles yet. Add one with its registration number, VIN, who it is registered to and the licence disk expiry date.</p>`;
+  L.forEach(v=>{const d=disk(v),s=svc(v),c=curKm(v);
+   o+=`<div class="card" data-vgo="${esc(v.id)}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;gap:8px"><span><b style="font-size:18px">${esc(v.reg)}</b>${desc(v)?` <small class="mu">${esc(desc(v))}</small>`:""}<small class="mu" style="display:block">Registered to ${esc(v.own||"–")} · ${c==null?"no km logged":kms(c)}</small></span><span class="mu">›</span></div><div class="${d.c}" style="font-size:14px;margin-top:6px">${esc(d.s)}</div><div class="${s.c}" style="font-size:14px">${esc(s.s)}</div></div>`});
+  return o+`<p class="note">The licence disk has a 21-day grace period after it expires. Log the km regularly so the app can work out when the next service is due.</p>`}
+
+ function detail(v){const d=disk(v),s=svc(v),c=curKm(v),r=rate(v),L2=LV>=2,R=rd(v);
+  const row=(a,b)=>`<div class="h"><span class="mu">${a}</span><span style="text-align:right">${b}</span></div>`;
+  let o=`<button class="sec" data-vh="list">← Vehicles</button><h1 style="margin-top:12px">${esc(v.reg)}${desc(v)?` <small class="mu" style="font-size:14px">${esc(desc(v))}</small>`:""}</h1>${msg()}
+  <div class="card"><div class="${d.c}" style="font-weight:600">${esc(d.s)}</div><div class="${s.c}" style="font-weight:600;margin-top:4px">${esc(s.s)}</div></div>
+  <div class="card">${row("Registration number","<b>"+esc(v.reg)+"</b>")}${row("VIN",`<code style="font-size:13px;word-break:break-all">${esc(v.vin||"–")}</code>`)}${v.mk?row("Make and model",esc(v.mk)):""}${row("Registered to",esc(v.own||"–"))}${row("Licence disk expiry",isD(v.disk)?nice(v.disk):"–")}${row("Grace period ends",isD(v.disk)?nice(adDays(v.disk,GRACE)):"–")}${row("Current km",c==null?"–":kms(c))}${row("Average use",r?kms(r)+" a day · about "+kms(r*7)+" a week":"Needs two km readings a week or more apart")}${row("Service every",[+v.svcInt>0?kms(+v.svcInt):"",+v.svcMo>0?pl(+v.svcMo,"month"):""].filter(Boolean).join(" or ")||"–")}${row("Last service",[v.svcKm!==""&&v.svcKm!=null?kms(+v.svcKm):"",isD(v.svcD)?nice(v.svcD):""].filter(Boolean).join(" · ")||"–")}${s.nk!=null?row("Next service at",kms(s.nk)):""}${s.due?row("Next service date",nice(s.due)+(s.dl>=0?" (in "+pl(s.dl,"day")+")":"")):""}</div>
+  <h2>Log km</h2><div class="card"><div class="grid"><div><label for="vkd">Date</label><input id="vkd" type="date" value="${today()}"></div><div><label for="vkk">Odometer km</label><input id="vkk" inputmode="numeric" placeholder="${c==null?"e.g. 125 400":esc(String(Math.round(c)))}"></div></div><p id="vkerr" class="note bad" style="margin:6px 0 0"></p><button data-vh="logkm" style="width:100%;margin-top:8px">Save km</button></div>`;
+  if(L2)o+=`<h2>Record a service</h2><div class="card"><div class="grid"><div><label for="vsvd">Service date</label><input id="vsvd" type="date" value="${today()}"></div><div><label for="vsvk">Km at service</label><input id="vsvk" inputmode="numeric" value="${c==null?"":Math.round(c)}"></div></div><p id="vserr" class="note bad" style="margin:6px 0 0"></p><button data-vh="svc" style="width:100%;margin-top:8px">Save service</button></div>`;
+  o+=`<h2>Km history</h2><div class="card">${R.length?[...R].reverse().slice(0,30).map(x=>`<div class="h"><span>${nice(x.d)}${x.by?` <small class="mu">${esc(x.by)}</small>`:""}</span><span>${kms(+x.km)}${L2?` <button class="link" data-vkdel="${esc(String(x.ts))}">✕</button>`:""}</span></div>`).join(""):`<span class="mu">No km logged yet</span>`}</div>`;
+  const H=(v.svc||[]).slice().sort((a,b)=>a.d<b.d?1:-1);
+  if(H.length)o+=`<h2>Service history</h2><div class="card">${H.map(x=>`<div class="h"><span>${nice(x.d)}${x.by?` <small class="mu">${esc(x.by)}</small>`:""}</span><span>${kms(+x.km)}</span></div>`).join("")}</div>`;
+  if(L2)o+=`<div class="bar" style="margin-top:12px"><button class="sec" data-vh="edit">Edit vehicle</button><button class="sec" data-vh="del" style="color:var(--bad)">Delete vehicle</button></div>`;
+  return o}
+
+ function form(v){const ed=!!v;v=v||{svcInt:15000};
+  return `<button class="sec" data-vh="${ed?"cancel":"list"}">← ${ed?esc(v.reg):"Vehicles"}</button><h1 style="margin-top:12px">${ed?"Edit vehicle":"Add vehicle"}</h1>
+  <div class="card"><div class="grid">${fld("Registration number","vreg",v.reg,'autocapitalize="characters" placeholder="e.g. CA 123-456"')}${fld("VIN number","vvin",v.vin,'autocapitalize="characters" maxlength="20" placeholder="17 letters and numbers"')}${fld("Make and model (optional)","vmk",v.mk,'placeholder="e.g. Toyota Hilux 2.4"')}${fld("Registered to","vown",v.own,'placeholder="Person or company"')}
+  <div><label for="vdisk">Licence disk expiry date</label><input id="vdisk" type="date" value="${esc(v.disk||"")}"></div>${ed?"":fld("Current km (odometer)","vkm","",'inputmode="numeric" placeholder="e.g. 125 400"')}</div>
+  <p class="note">After the licence disk expires there is a 21-day grace period to renew it. The app warns 30 days before expiry.</p></div>
+  <h2>Service</h2><div class="card"><div class="grid">${fld("Service every (km)","vint",v.svcInt||"",'inputmode="numeric" placeholder="e.g. 15000"')}${fld("Or every (months, optional)","vmo",v.svcMo||"",'inputmode="numeric" placeholder="e.g. 12"')}${fld("Km at last service","vskm",v.svcKm==null?"":v.svcKm,'inputmode="numeric" placeholder="e.g. 120 000"')}<div><label for="vsd">Last service date</label><input id="vsd" type="date" value="${esc(v.svcD||"")}"></div></div>
+  <p class="note">The next service is at the last service km plus the interval. The app uses the km logged to estimate the date it will be reached. If you also set months, the earlier date counts.</p></div>
+  <p id="vherr" class="note bad"></p><div class="bar"><button data-vh="save" style="flex:1">${ed?"Save changes":"Add vehicle"}</button><button class="sec" data-vh="${ed?"cancel":"list"}">Cancel</button></div>`}
+
+ window.vehv=function(){const L=VL();
+  if(V.vmode==="add")return form(null);
+  const v=V.vid&&L.find(x=>x.id===V.vid);
+  if(V.vmode==="edit"&&v&&LV>=2)return form(v);
+  V.vmode="";if(v)return detail(v);V.vid=null;return list()};
+
+ const go=(vid,mode,m)=>{V.view="veh";V.vid=vid||null;V.vmode=mode||"";V.vmsg=m||"";render();scrollTo(0,0)};
+ const err=(id,t)=>{const e=$(id);if(e)e.textContent=t;return false};
+ function saveForm(){const L=VL(),ed=V.vmode==="edit"?L.find(x=>x.id===V.vid):null;
+  const reg=$("vreg").value.trim().toUpperCase().replace(/\s+/g," "),vin=$("vvin").value.replace(/[\s-]/g,"").toUpperCase(),mk=$("vmk").value.trim(),own=$("vown").value.trim(),dk=$("vdisk").value;
+  const iv=$("vint").value.trim(),mo=$("vmo").value.trim(),sk=$("vskm").value.trim(),sd=$("vsd").value,k0=$("vkm")?$("vkm").value.trim():"";
+  const nk=x=>x.replace(/[\s-]/g,"").toUpperCase();
+  if(!reg)return err("vherr","Enter the registration number.");
+  if(!vin)return err("vherr","Enter the VIN number.");
+  if(!/^[A-Z0-9]+$/.test(vin))return err("vherr","The VIN can only have letters and numbers.");
+  if(!own)return err("vherr","Enter who the vehicle is registered to.");
+  if(!isD(dk))return err("vherr","Choose the licence disk expiry date.");
+  if(L.some(x=>x!==ed&&nk(x.reg||"")===nk(reg)))return err("vherr","A vehicle with registration "+reg+" is already in the list.");
+  if(L.some(x=>x!==ed&&x.vin===vin))return err("vherr","A vehicle with this VIN is already in the list.");
+  const n=(s,lab)=>{if(!s)return "";const v=kmNum(s);return v>=0?Math.round(v):NaN};
+  const ivn=n(iv),mon=n(mo),skn=n(sk),k0n=n(k0);
+  if(Number.isNaN(ivn)||Number.isNaN(mon)||Number.isNaN(skn)||Number.isNaN(k0n))return err("vherr","Km and months must be numbers.");
+  if(sd&&!isD(sd))return err("vherr","Check the last service date.");
+  const rec=ed||{id:"vh"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),km:[],svc:[],ts:Date.now(),by:who()};
+  Object.assign(rec,{reg,vin,mk,own,disk:dk,svcInt:ivn,svcMo:mon,svcKm:skn,svcD:sd||""});
+  if(!ed&&k0n!=="")rec.km.push({d:today(),km:k0n,by:who(),ts:Date.now()});
+  if(!ed)L.push(rec);else{const i=L.indexOf(ed);L[i]=Object.assign({},rec)}
+  save();go(rec.id,"",ed?"Vehicle updated.":"Vehicle "+reg+" added."+(vin.length!==17?" Note: the VIN has "+vin.length+" characters. Most VINs have 17, so check it.":""))}
+ function logKm(v){const d=$("vkd").value,k=kmNum($("vkk").value);
+  if(!isD(d))return err("vkerr","Choose the date.");if(d>today())return err("vkerr","The date can’t be in the future.");
+  if(!(k>=0))return err("vkerr","Type the km on the odometer.");
+  const R=rd(v),bef=R.filter(x=>x.d<=d).pop(),aft=R.find(x=>x.d>d);
+  if(bef&&k<+bef.km)return err("vkerr","That is lower than the reading of "+kms(+bef.km)+" on "+nice(bef.d)+".");
+  if(aft&&k>+aft.km)return err("vkerr","That is higher than the later reading of "+kms(+aft.km)+" on "+nice(aft.d)+".");
+  const nv=Object.assign({},v,{km:(v.km||[]).concat([{d,km:Math.round(k),by:who(),ts:Date.now()}])});rep(v,nv);save();go(v.id,"","Saved "+kms(k)+" for "+v.reg+".")}
+ function logSvc(v){const d=$("vsvd").value,k=kmNum($("vsvk").value);
+  if(!isD(d))return err("vserr","Choose the service date.");if(d>today())return err("vserr","The date can’t be in the future.");
+  if(!(k>=0))return err("vserr","Type the km at the service.");
+  const nv=Object.assign({},v,{svcKm:Math.round(k),svcD:d,svc:(v.svc||[]).concat([{d,km:Math.round(k),by:who(),ts:Date.now()}])});
+  const c=curKm(v);if(c==null||k>c)nv.km=(v.km||[]).concat([{d,km:Math.round(k),by:who(),ts:Date.now()+1}]);
+  if(isD(v.svcD)&&d<v.svcD){nv.svcKm=v.svcKm;nv.svcD=v.svcD}
+  rep(v,nv);save();go(v.id,"","Service saved. "+svc(nv).s+".")}
+ const rep=(a,b)=>{const L=VL(),i=L.indexOf(a);if(i>=0)L[i]=b};
+
+ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("#vehbtn,[data-vh],[data-vgo],[data-vkdel],[data-vown]");if(!t||!LV)return;
+  if(t.id==="vehbtn")return go(null);
+  if(t.dataset.vown){const [b,id]=t.dataset.vown.split("|");if(b===BRID){V.acc=false;return go(id)}sss("atlin-vid",id);switchBranch(b,"veh");return}
+  if(t.dataset.vgo)return go(t.dataset.vgo);
+  const L=VL(),v=L.find(x=>x.id===V.vid);
+  if(t.dataset.vkdel&&v&&LV>=2){const ts=t.dataset.vkdel;askOk("Delete this km reading?",()=>{rep(v,Object.assign({},v,{km:(v.km||[]).filter(x=>String(x.ts)!==ts)}));save();go(v.id,"","Km reading deleted.")});return}
+  const a=t.dataset.vh;if(!a)return;
+  if(a==="list")return go(null);
+  if(a==="add")return go(null,"add");
+  if(a==="cancel")return go(V.vid);
+  if(a==="save")return saveForm();
+  if(!v)return;
+  if(a==="logkm")return logKm(v);
+  if(LV<2)return;
+  if(a==="svc")return logSvc(v);
+  if(a==="edit")return go(v.id,"edit");
+  if(a==="del")askOk("Delete "+v.reg+" and all its km and service history?",()=>{S.veh=VL().filter(x=>x!==v);save();go(null,"","Vehicle "+v.reg+" deleted.")})});
+
+ /* Owner panel: every branch's vehicles, live */
+ window.vehSec=function(){
+  const ld=b=>{if(b.id===BRID)return {L:VL()};const X=(typeof LIVE!=="undefined"&&LIVE.B)?LIVE.B[b.id]:null;if(!X)return {wait:1};if(X._err&&!X._ok)return {err:X._err};if(X._ok)return {L:Array.isArray(X.veh)?X.veh:[]};return {wait:1}};
+  const G=BR.map(b=>{const r=ld(b);r.b=b;if(r.L){r.S=sorted(r.L);r.n=r.L.filter(need).length}return r});
+  const all=G.flatMap(g=>g.L||[]),dk=all.filter(v=>disk(v).k>0).length,sv=all.filter(v=>svc(v).k>0).length,wt=G.some(g=>g.wait);
+  let o=`<div class="cpsec"><h2>Vehicles</h2><p>Every branch’s vehicles with licence disk expiry (21-day grace period) and the next service worked out from the km logged.</p></div>`;
+  o+=`<div class="alh"><div><b>${wt?"…":all.length}</b><span>vehicles</span></div><div><b class="${dk?"skc":""}">${dk}</b><span>disk due or expired</span></div><div><b class="${sv?"skw":""}">${sv}</b><span>service due</span></div></div>`;
+  const cl=c=>c==="bad"?"skc":c==="wa"?"skw":c==="ok"?"sko2":"";
+  o+=G.map(g=>{const b=g.b,op=!!(V.vo||{})[b.id],nm=esc(b.n.replace(/ \(.*\)/,""));
+   const sm=g.err?"Could not load ("+esc(g.err)+")":g.wait?"Loading…":!g.L.length?"No vehicles yet":pl(g.L.length,"vehicle")+(g.n?" · "+g.n+" need"+(g.n===1?"s":"")+" attention":" · all in order");
+   return `<details class="alg" data-vk="${b.id}"${op?" open":""}><summary><span class="cpi">${BRC[b.id]}</span><span class="aln"><b>${esc(b.n)}</b><small>${sm}</small></span><i class="alc ${g.err?"skc":g.n?"skc":g.L&&g.L.length?"sko2":"skx"}">${g.err?"!":g.wait?"…":g.n||(g.L.length?"✓":"–")}</i></summary>
+   ${(g.S||[]).map(v=>{const d=disk(v),s=svc(v),c=curKm(v);return `<div class="ali" data-vown="${b.id}|${esc(v.id)}" style="cursor:pointer"><span><b>${esc(v.reg)}${desc(v)?` <small style="display:inline">${esc(desc(v))}</small>`:""}</b><small>Registered to ${esc(v.own||"–")} · VIN ${esc(v.vin||"–")}${c!=null?" · "+kms(c):""}</small><small class="${cl(d.c)}">${esc(d.s)}</small><small class="${cl(s.c)}">${esc(s.s)}</small></span><i class="${cl(urg(v)<=2?"bad":urg(v)<=5?"wa":"ok")}">${need(v)?"Check":"OK"}</i></div>`}).join("")}
+   ${g.err?`<p class="cpn" style="padding:10px 12px">This branch could not be read just now. <button class="link" data-lretry="${b.id}" style="color:var(--act);font-weight:600">Try again</button></p>`:`<div class="alf"><button class="sec" data-obr="${b.id}" data-ov="veh">Open ${nm} vehicles</button></div>`}</details>`}).join("");
+  return o};
+ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-obr][data-ov=veh]");if(t){V.vid=null;V.vmode="";V.vmsg=""}},true);
+ document.addEventListener("toggle",e=>{const g=e.target;if(g.matches&&g.matches("details[data-vk]")){V.vo=V.vo||{};V.vo[g.dataset.vk]=g.open}},true);
+
+ /* opened from the Owner panel for another branch: show that vehicle */
+ const pv=ssg("atlin-vid");if(pv){sss("atlin-vid",null);if(V.view==="veh")V.vid=pv}
+ if(LV&&(V.view==="veh"||V.view==="home"||V.view==="panel"))render();
 })();
 </script>
 <script>/* Motion v15.0.3 (motion.dev, MIT): animate + stagger only */
