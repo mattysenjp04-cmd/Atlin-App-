@@ -213,6 +213,7 @@ body.cpdark .cph{background:var(--hd)}body.cpdark .tag2{background:#331214;color
 .ali{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px}.ali+.ali{border-top:1px solid var(--bd)}.ali b{font-weight:600;font-size:15px}.ali small{display:block;font-size:12px;color:var(--mu)}.ali>i{font-style:normal;font-size:12px;font-weight:700;background:var(--in);border-radius:999px;padding:4px 10px;flex:none;text-align:right}
 .alf{padding:8px 12px 12px}.alf button{width:100%;min-height:44px;font-size:14px}
 
+.dfor{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.dfor button{background:var(--in);color:var(--tx);border:1.5px solid var(--bd);padding:12px 4px;font-size:16px;font-weight:700;min-height:48px}.dfor button.on{background:var(--ac);color:#fff;border-color:var(--ac)}.dfor button:not(.on){background:var(--in)!important;background-image:none!important;color:var(--tx)!important;border:1.5px solid var(--bd)!important;box-shadow:none!important}
 .bkz{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:12px}.bkz button{background:var(--in);color:var(--tx);border:1.5px solid var(--bd);padding:12px 2px;font-size:15px;font-weight:600;min-height:48px}.bkz button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .bkq{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:6px}.bkq button{font-size:22px;padding:0;min-height:48px}.bkq input{text-align:center;font-size:20px;font-weight:600}
 .l1g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px}.l1g button{width:100%;font-size:17px;padding:18px 10px;min-height:64px}.l1g .l1w{grid-column:1/-1}
@@ -373,7 +374,7 @@ function alerts(){
  return `<div class="card nt"><div class="ntt" style="margin-bottom:6px">! Low stock: ${l.length} to order</div>`+l.map(x=>`<div class="h" data-id="${x.i.id}" style="cursor:pointer"><span>${esc(x.i.n)} <small class="mu">${esc(x.i.c)}</small></span><span class="${x.s.left<1?"bad":"wa"}">${crit(x.s)?"":""}${x.s.on} left · order ${x.s.ord}</span></div>`).join("")+`</div>`;
 }
 function homeFull(){
- let out=`<div class="logo"><img alt="Atlin Chemicals" src="${LOGO}"><h1>Atlin App Production</h1></div><div class="bar"><button class="sec" id="clkbtn">Worker clock in</button></div><div class="bar"><button class="sec" id="delbtn">Delivery</button></div>${board()}<div class="bar"><button id="stockbtn" style="font-size:18px;padding:14px">Stock</button><button id="trkbtn" style="font-size:18px;padding:14px">Truck stop</button></div><div class="bar"><button class="sec" id="orders">Order sheet${(()=>{const n=new Set([...S.items.filter(i=>stat(i).ord>0).map(i=>i.id),...drops().map(d=>d.it.id)]).size;return n?" ("+n+")":""})()}</button><button class="sec" id="report">Reports</button><button class="sec" id="settings">Settings</button></div><div class="bar"><button class="sec" id="empbtn">Employees</button><button class="sec" id="vehbtn">Vehicles${typeof vehBadge==="function"?vehBadge():""}</button></div><div class="bar"><button class="sec" id="wstbtn">Waste</button><button class="sec" id="retbtn">↩ Stock returns</button></div><div class="bar"><button id="srbtn">Sales rep</button><button id="pkbtn">Picking list${(()=>{const n=(S.pick||[]).filter(p=>!p.doneBy).length;return n?" ("+n+")":""})()}</button><button id="clbtn">Clients</button></div><div class="bar"><button id="decbtn">Decanting</button><button id="mixbtn">Mixing</button><button id="qcbtn">QC${(()=>{const n=(S.mix||[]).filter(m=>!m.qc).length+pkQcWait().length;return n?" ("+n+")":""})()}</button></div><div class="bar"><button id="mqbtn">Mixing quantities</button></div>
+ let out=`<div class="logo"><img alt="Atlin Chemicals" src="${LOGO}"><h1>Atlin App Production</h1></div><div class="bar"><button class="sec" id="clkbtn">Worker clock in</button></div><div class="bar"><button class="sec" id="delbtn">Delivery</button></div>${board()}<div class="bar"><button id="stockbtn" style="font-size:18px;padding:14px">Stock</button><button id="trkbtn" style="font-size:18px;padding:14px">Truck stop</button></div><div class="bar"><button class="sec" id="orders">Order sheet${(()=>{const n=new Set([...S.items.filter(i=>stat(i).ord>0).map(i=>i.id),...drops().map(d=>d.it.id)]).size;return n?" ("+n+")":""})()}</button><button class="sec" id="report">Reports</button><button class="sec" id="settings">Settings</button></div><div class="bar"><button class="sec" id="empbtn">Employees</button><button class="sec" id="vehbtn">Vehicles${typeof vehBadge==="function"?vehBadge():""}</button></div><div class="bar"><button class="sec" id="wstbtn">Waste</button><button class="sec" id="retbtn">↩ Stock returns</button></div><div class="bar"><button id="srbtn">Sales rep</button><button id="pkbtn">Picking list${(()=>{const n=(S.pick||[]).filter(p=>!p.doneBy).length;return n?" ("+n+")":""})()}</button><button id="clbtn">Clients</button></div><div class="bar"><button id="decbtn">Decanting</button><button id="mixbtn">Mixing</button><button id="qcbtn">QC${(()=>{const n=(S.mix||[]).filter(m=>!m.qc).length+pkQcWait().length;return n?" ("+n+")":""})()}</button></div><div class="bar"><button id="mqbtn">Mixing quantities</button><button id="shopbtn">Shop use</button></div>
  ${typeof vehAlert==="function"?vehAlert():""}${expAlert()}${truckAlert()}${dropAlert()}${qcAlert()}${alerts()}`;
  return out;
 }
@@ -475,35 +476,54 @@ async function dl(){
   await d.save({filename:"stock-report-"+M+".csv",data:"\uFEFF"+L.join("\r\n")});
  }catch(e){if(!e||e.code!=="declined")m.textContent="Could not save the file."}
 }
+/* Picking slip stock rule: everything on a picking slip comes off stock once, when the slip is completed.
+   A decant or mix made for a slip line (e.slip = "slipId|line") is held until the slip is completed and then deducted on the completion date;
+   that slip line then deducts nothing itself, so the product is never taken off twice. Returning the slip puts it back. */
+const pkLinks=()=>new Set([...(S.dec||[]),...(S.mix||[])].map(e=>e.slip).filter(Boolean));
+function pkEff(L){const P=new Map((S.pick||[]).map(p=>[p.id,p])),o=[];(L||[]).forEach(e=>{const p=e.slip?P.get(String(e.slip).split("|")[0]):null;if(!p){o.push({e,d:e.d,ts:e.ts,sg:1});return}if(!p.doneBy)return;o.push({e,d:p.doneAt,ts:p.doneTs||e.ts,sg:1});if(p.returned)o.push({e,d:p.returned.d,ts:p.returned.ts,sg:-1})});return o}
+const pkHeld=e=>{if(!e||!e.slip)return null;const p=(S.pick||[]).find(x=>x.id===String(e.slip).split("|")[0]);return p&&!p.doneBy?p:null};
+const pkOpenLines=()=>(S.pick||[]).filter(p=>!p.doneBy&&!p.returned).flatMap(p=>p.lines.map((l,i)=>({p,l,i,k:p.id+"|"+i})));
+const pkLinkOpts=()=>{const L=pkOpenLines();return `<option value="">Not for a picking slip (comes off stock now)</option>`+L.map(x=>`<option value="${x.k}" data-cl="${esc(x.p.client)}">${esc(x.p.client)} · ${esc(pname(x.l.pid))}${x.l.col?" "+esc(x.l.col):""} · ${fmt(x.l.kg)} kg · slip ${x.p.d}</option>`).join("")};
+const pkLinkSel=id=>`<label>For picking slip</label><select id="${id}" style="margin-bottom:4px">${pkLinkOpts()}</select><p class="note" style="margin-top:0">Choose the slip line this is for. It then comes off stock once, when that picking slip is completed.</p>`;
 function decSince(it,last){
  const af=e=>e.d>last.d||(e.d===last.d&&last.ts&&e.ts>last.ts);
- let t=(S.dec||[]).filter(e=>e.pid===it.id&&af(e)).reduce((a,e)=>a+e.kg,0);(S.dec||[]).forEach(e=>{if(af(e))(e.pig||[]).forEach(p=>{if(p.pid===it.id)t+=p.kg})});
- (S.mix||[]).forEach(m=>{if(!af(m))return;m.ings.forEach(g=>{if(g.pid===it.id)t+=g.kg});(m.pigs||[]).forEach(p=>{if(p.pid===it.id)t+=p.kg});if(m.co1pid===it.id)t+=m.co1kg||0});
+ let t=0;pkEff(S.dec).forEach(x=>{if(!af(x))return;const e=x.e;if(e.pid===it.id)t+=x.sg*e.kg;(e.pig||[]).forEach(p=>{if(p.pid===it.id)t+=x.sg*p.kg})});
+ pkEff(S.mix).forEach(x=>{if(!af(x))return;const m=x.e;m.ings.forEach(g=>{if(g.pid===it.id)t+=x.sg*g.kg});(m.pigs||[]).forEach(p=>{if(p.pid===it.id)t+=x.sg*p.kg});if(m.co1pid===it.id)t+=x.sg*(m.co1kg||0)});
  (S.waste||[]).forEach(e=>{if(e.pid===it.id&&af(e))t+=e.kg});(S.bk||[]).forEach(e=>{if(e.t==="use"&&e.pid===it.id&&af(e))t+=(+e.sz||0)*(+e.q||0)});
  (S.returns||[]).forEach(e=>{if(e.back&&e.pid===it.id&&af(e))t-=e.kg});
- (S.pick||[]).forEach(p=>p.lines.forEach(l=>{if(l.pid!==it.id||!l.done)return;if(af({d:l.d,ts:l.ts}))t+=l.kg;if(p.returned&&af({d:p.returned.d,ts:p.returned.ts}))t-=l.kg}));
+ const lk=pkLinks();(S.pick||[]).forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid!==it.id||!l.done||lk.has(p.id+"|"+i))return;if(af({d:l.d,ts:l.ts}))t+=l.kg;if(p.returned&&af({d:p.returned.d,ts:p.returned.ts}))t-=l.kg})});
  return t;
 }
 const SZ=[1,2,5,10,25];
 function decant(){
  const D=S.dec||[],pn=id=>{const i=S.items.find(x=>x.id===id);return i?i.n:"(deleted)"};
- let o=`<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Decanting</h1>${LV>=2?`<button class="sec" id="decrepbtn" style="width:100%;margin-bottom:10px">Print / download decanting reports</button>`:""}${V.msg?`<div class="card nt">${esc(V.msg)}</div>`:""}
- <div class="card"><label>Source product (bulk stock)</label><select id="dp" style="margin-bottom:10px">${S.cats.map(c=>`<optgroup label="${esc(c)}">${S.items.filter(i=>i.c===c).map(i=>`<option value="${i.id}">${esc(i.n)}</option>`).join("")}</optgroup>`).join("")}</select>
+ let o=`<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Decanting</h1>${LV>=2?`<button class="sec" id="decrepbtn" style="width:100%;margin-bottom:10px">Print / download decanting reports</button>`:""}<button class="sec" id="shopbtn" style="width:100%;margin-bottom:10px">Shop use section</button>${V.msg?`<div class="card nt">${esc(V.msg)}</div>`:""}
+ <div class="card"><label>Decant for</label><div class="dfor" role="radiogroup" aria-label="Decant for"><button type="button" role="radio" data-dfor="c" aria-checked="${V.dfor!=="shop"}" class="${V.dfor==="shop"?"":"on"}">For a client</button><button type="button" role="radio" data-dfor="shop" aria-checked="${V.dfor==="shop"}" class="${V.dfor==="shop"?"on":""}">For shop use</button></div><label>Source product (bulk stock)</label><select id="dp" style="margin-bottom:10px">${S.cats.map(c=>`<optgroup label="${esc(c)}">${S.items.filter(i=>i.c===c).map(i=>`<option value="${i.id}">${esc(i.n)}</option>`).join("")}</optgroup>`).join("")}</select>
  <div id="dbw"></div><label>Worker name</label><input id="dw" list="wl" value="${esc(V.me||"")}" placeholder="Who did the decanting?" style="margin-bottom:10px">${wl()}
- <label>Client name</label><input id="dcl" list="cl" placeholder="e.g. ABC Boats" style="margin-bottom:10px"><datalist id="cl">${[...new Set(D.map(e=>e.client).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+ <div id="dclw"${V.dfor==="shop"?' style="display:none"':""}>${pkLinkSel("dslip")}<label>Client name</label><input id="dcl" list="cl" placeholder="e.g. ABC Boats" style="margin-bottom:10px"><datalist id="cl">${[...new Set(D.map(e=>e.client).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div><p id="dshopn" class="note"${V.dfor==="shop"?"":' style="display:none"'}>Shop use: comes off stock now and is listed in the Shop use section.</p>
  <label>Colour</label><input id="dcs" list="pigdl" autocomplete="off" placeholder="Search colour (tap to see all)" style="margin-bottom:6px">${pigDL()}<select id="dpig" style="margin-bottom:6px">${dPigOpts("")}</select><input id="dc" placeholder="Type the colour, e.g. Spring Blue" style="display:none;margin-bottom:6px">
  <div id="dpgbox" style="display:none;border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:10px"><p id="dpinfo" class="note" style="margin:0 0 8px"></p><label style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--tx);margin-bottom:8px"><input type="checkbox" id="dpgon" checked style="width:22px;height:22px;flex:none">Add pigment and deduct it from stock</label><div id="dpgrow"><label>Pigment kg</label><input id="dpgk" type="text" inputmode="decimal" placeholder="Fills in from the mixing quantities" style="margin-bottom:6px"><div id="dpgbw"></div></div></div>
  <select id="dsz" hidden>${SZ.map(z=>`<option value="${z}" ${z===bwZ("dec")?"selected":""}>${z} L</option>`).join("")}</select><input id="dq" type="hidden">
- <label for="dkg">Total KG to deduct</label><input id="dkg" type="number" inputmode="decimal" min="0" placeholder="e.g. 20" style="margin-bottom:4px"><p class="note" style="margin-top:0">The kg that comes off the product’s stock.</p>
  <h2 style="margin-top:12px">Packaging used</h2><div id="dpk">${pkgRow()}</div><button class="sec" id="adddpk" style="width:100%;margin-bottom:6px">+ Add packaging</button><p class="note" style="margin-top:0">Buckets and bottles used come off stock on hand.</p>
- <button id="savedec" style="width:100%;margin-top:10px">Decant and deduct from stock</button><p id="derr" class="note bad"></p></div><h2>Decanted stock by colour</h2>`;
- const G={};D.forEach(e=>{const k=e.pid+"|"+(e.client||"").toLowerCase()+"|"+e.colour.toLowerCase();const g=G[k]||(G[k]={c:e.colour,cl:e.client||"",p:pn(e.pid),z:{},kg:0});g.z[e.size]=(g.z[e.size]||0)+e.qty;g.kg+=e.kg});
+ <label for="dkg">Total KG to deduct</label><input id="dkg" type="number" inputmode="decimal" min="0" placeholder="Fills in from the buckets above" style="margin-bottom:4px"><p class="note" id="dkgn" style="margin-top:0">Worked out from the buckets: bucket size × how many used. You can change it.</p>
+ <button id="savedec" style="width:100%;margin-top:10px">${V.dfor==="shop"?"Decant for shop use and deduct from stock":"Decant and deduct from stock"}</button><p id="derr" class="note bad"></p></div><h2>Decanted stock by colour</h2>`;
+ const G={};D.forEach(e=>{const k=e.pid+"|"+(e.use==="shop"?"\u0000shop":(e.client||"").toLowerCase())+"|"+e.colour.toLowerCase();const g=G[k]||(G[k]={c:e.colour,cl:e.use==="shop"?"Shop use":e.client||"",p:pn(e.pid),z:{},kg:0});g.z[e.size]=(g.z[e.size]||0)+e.qty;g.kg+=e.kg});
  const gl=Object.values(G).sort((a,b)=>a.c.localeCompare(b.c));
  if(!gl.length)o+=`<p class="note">Nothing decanted yet.</p>`;
  else o+=`<div class="card" style="overflow-x:auto"><table class="rep"><thead><tr><th>Colour</th><th>Client</th><th>Product</th>${SZ.map(z=>`<th>${z}L</th>`).join("")}<th>KG</th></tr></thead><tbody>`+gl.map(g=>`<tr><td>${esc(g.c)}</td><td>${g.cl?esc(g.cl):"–"}</td><td>${esc(g.p)}</td>${SZ.map(z=>`<td>${g.z[z]||"–"}</td>`).join("")}<td>${fmt(g.kg)}</td></tr>`).join("")+`<tr class="cat"><td colspan="8">Total</td><td>${fmt(gl.reduce((a,g)=>a+g.kg,0))}</td></tr></tbody></table></div>`;
  o+=`<h2>Recent decants</h2>`;
- [...D].reverse().slice(0,30).forEach(e=>{o+=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><span><b>${esc(e.colour)}</b>${e.client?" · "+esc(e.client):""} · ${esc(pn(e.pid))}<small class="mu" style="display:block">${e.d}${e.worker?" · "+esc(e.worker):""} · ${e.qty} × ${e.size} L · −${fmt(e.kg)} kg from main stock${(e.pack||[]).length?" · "+e.pack.map(p=>fmt(p.qty)+" × "+esc(pname(p.pid))).join(", "):""}</small></span>${LV>=2?`<button class="link" data-deld="${e.id}">✕</button>`:""}</div></div>`});
- return o+`<p class="note">Each decant is deducted from the product’s on-hand stock until your next weekly count, which replaces it with the physical count. Set KG per unit on the product so KG can be converted to drums. Removing a decant here puts the stock back.</p>`;
+ [...D].reverse().slice(0,30).forEach(e=>{o+=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><span><b>${esc(e.colour)}</b>${e.use==="shop"?" · Shop use":e.client?" · "+esc(e.client):""} · ${esc(pn(e.pid))}<small class="mu" style="display:block">${e.d}${e.worker?" · "+esc(e.worker):""} · ${e.qty} × ${e.size} L · −${fmt(e.kg)} kg from main stock${(e.pack||[]).length?" · "+e.pack.map(p=>fmt(p.qty)+" × "+esc(pname(p.pid))).join(", "):""}</small></span>${LV>=2?`<button class="link" data-deld="${e.id}">✕</button>`:""}</div></div>`});
+ return o+`<p class="note">A decant made for a picking slip comes off stock when that slip is completed, not before. Each decant is deducted from the product’s on-hand stock until your next weekly count, which replaces it with the physical count. Set KG per unit on the product so KG can be converted to drums. Removing a decant here puts the stock back.</p>`;
+}
+function shopusev(){
+ const M=V.sum||today().slice(0,7),A=(S.dec||[]).filter(e=>e.use==="shop"),L=A.filter(e=>e.d.startsWith(M)).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:(b.ts||0)-(a.ts||0));
+ const G={};L.forEach(e=>{const g=G[e.pid]||(G[e.pid]={p:pname(e.pid),n:0,q:0,kg:0});g.n++;g.q+=+e.qty||0;g.kg+=+e.kg||0});const gl=Object.values(G).sort((a,b)=>b.kg-a.kg),tk=gl.reduce((a,g)=>a+g.kg,0);
+ let o=`<button class="sec" id="back">← Home</button> <button class="sec" id="decbtn">← Decanting</button><h1 style="margin-top:12px">Shop use</h1><p class="note">Decants made for the shop’s own use. They come off stock on hand when saved. To add one, open Decanting and choose For shop use.</p><div class="grid" style="margin:10px 0">${myPick("sumo",M,"Show")}</div>`;
+ o+=`<div class="card big"><div><b>${fmt(+tk.toFixed(2))}</b><span>KG SHOP USE</span></div><div><b>${L.length}</b><span>DECANTS</span></div><div><b>${fmt(gl.reduce((a,g)=>a+g.q,0))}</b><span>CONTAINERS</span></div></div>`;
+ if(!L.length)return o+`<p class="note">No shop use ${M.length===4?"this year":"this month"}.</p>`;
+ o+=`<h2>By product · ${esc(ml(M))}</h2><div class="card" style="overflow-x:auto"><table class="rep"><thead><tr><th>Product</th><th>Decants</th><th>Containers</th><th>KG</th></tr></thead><tbody>`+gl.map(g=>`<tr><td>${esc(g.p)}</td><td>${g.n}</td><td>${fmt(g.q)}</td><td>${fmt(+g.kg.toFixed(2))}</td></tr>`).join("")+`<tr class="cat"><td colspan="3">Total</td><td>${fmt(+tk.toFixed(2))}</td></tr></tbody></table></div><h2>All shop use</h2>`;
+ L.forEach(e=>{o+=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><span><b>${esc(pname(e.pid))}</b> · ${esc(e.colour)}<small class="mu" style="display:block">${e.d}${e.worker?" · "+esc(e.worker):""} · ${fmt(e.qty)} × ${e.size} L · −${fmt(e.kg)} kg${(e.pack||[]).length?" · "+e.pack.map(p=>fmt(p.qty)+" × "+esc(pname(p.pid))).join(", "):""}</small></span>${LV>=2?`<button class="link" data-deld="${e.id}">✕</button>`:""}</div></div>`});
+ return o+(LV>=2?`<p class="note">Removing a shop use decant puts the stock back.</p>`:"");
 }
 const nice=d=>new Date(d+"T12:00:00").toLocaleDateString("en",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 const pname=id=>{const i=S.items.find(x=>x.id===id);return i?i.n:"(deleted)"};
@@ -563,7 +583,7 @@ function mixing(){
  let o=`<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Mixing</h1>${LV>=2?`<button class="sec" id="mixrepbtn" style="width:100%;margin-bottom:10px">Print / download mixing reports</button>`:""}${V.msg?`<div class="card nt">${esc(V.msg)}</div>`:""}${pend&&LV>=2?`<div class="card nt">! ${pend} mix${pend>1?"es":""} not QC approved. Tap a mix to review it, or open the QC section.</div>`:""}
  <div class="card"><label>Worker name</label><input id="mw" list="wl" value="${esc(V.me||"")}" placeholder="Who did the mixing?" style="margin-bottom:10px">${wl()}
  <label>Mixture name / colour</label><input id="mn" placeholder="e.g. Spring Blue gelcoat" style="margin-bottom:10px">
- <label>Client name</label><input id="mcl" list="cll" placeholder="Client, or Stock if mixed for stock" style="margin-bottom:10px"><datalist id="cll">${clients().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+ ${pkLinkSel("mslip")}<label>Client name</label><input id="mcl" list="cll" placeholder="Client, or Stock if mixed for stock" style="margin-bottom:10px"><datalist id="cll">${clients().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
  <h2 style="margin-top:4px">Preset mix</h2><p class="note" style="margin-top:0">Choose a pigment colour, batch size and base product. The percentage, weights, CO1 and packaging fill in below and come off stock.</p>
  <input id="pcs" list="pigdl" autocomplete="off" placeholder="Search colour (tap to see all)" style="margin-bottom:6px">${pigDL()}<select id="pcol" style="margin-bottom:6px">${pigOpts()}</select>
  <div class="grid" style="margin-bottom:6px"><div><select id="psz"><option value="1">1 kg batch</option><option value="5">5 kg batch</option><option value="25">25 kg batch</option></select></div><div><select id="pbase">${baseOpts()}</select></div></div><label for="pqty">How many buckets of this size</label><div class="bkq" style="margin-bottom:6px"><button type="button" class="sec" data-pqs="-1" aria-label="One less">−</button><input id="pqty" type="number" inputmode="numeric" min="1" step="1" value="1"><button type="button" class="sec" data-pqs="1" aria-label="One more">+</button></div><p class="note" id="pinfo" style="margin-top:0"></p>
@@ -575,7 +595,7 @@ function mixing(){
  <button id="savemix" style="width:100%">Mix and deduct from stock</button><p id="merr" class="note bad"></p></div><h2>Recent mixes</h2>`;
  if(!M.length)o+=`<p class="note">No mixes yet.</p>`;
  [...M].reverse().slice(0,30).forEach(m=>{o+=`<div class="row" ${LV>=2?`data-mid="${m.id}"`:""}><div><span class="n">${esc(m.name)}</span><small>${m.d}${m.client?" · "+esc(m.client):""} · ${esc(m.worker)} · ${fmt(m.total)} kg</small></div><div class="q ${qcc(m)}"><b style="font-size:14px">${qcs(m)}</b><span>QC</span></div></div>`});
- return o+`<p class="note">Every ingredient, pigment and CO1 you pick from the stock list is deducted from that product’s on-hand stock until your next weekly count, which replaces it with the physical count. Set KG per unit on each product so KG can be converted to drums.</p>`;
+ return o+`<p class="note">A mix made for a picking slip comes off stock when that slip is completed, not before. Every ingredient, pigment and CO1 you pick from the stock list is deducted from that product’s on-hand stock until your next weekly count, which replaces it with the physical count. Set KG per unit on each product so KG can be converted to drums.</p>`;
 }
 function mixqc(){
  const m=(S.mix||[]).find(x=>x.id===V.mid);if(!m){V.view="mixing";return mixing()}
@@ -786,9 +806,9 @@ const pkColOpts=()=>`<option value="">No colour (plain)</option>`+S.items.filter
 function bkOn(pid){const E=(S.bk||[]).filter(e=>e.pid===pid&&e.t!=="use"),o={};
  [...new Set(E.map(e=>+e.sz))].forEach(z=>{const Z=E.filter(e=>+e.sz===z).sort((a,b)=>a.ts-b.ts),c=[...Z].reverse().find(e=>e.t==="c"),t0=c?c.ts:0;let n=c?+c.q:0;
   Z.forEach(e=>{if(e.ts>t0){if(e.t==="in")n+=+e.q;else if(e.t==="out")n-=+e.q}});
-  (S.pick||[]).forEach(p=>{if(p.returned)return;p.lines.forEach(l=>{if(l.pid===pid&&l.done&&+l.sz===z&&l.u>0&&(l.ts||0)>t0)n-=+l.u})});o[z]=n});return o}
+  (S.pick||[]).forEach(p=>{if(p.returned||!p.doneBy)return;p.lines.forEach(l=>{if(l.pid===pid&&l.done&&+l.sz===z&&l.u>0&&(l.ts||0)>t0)n-=+l.u})});o[z]=n});return o}
 const bkHas=pid=>false;
-const bkRes=(pid,z,skip)=>(S.pick||[]).reduce((a,p)=>p.returned||p.doneBy||p.id===skip?a:a+p.lines.filter(l=>l.pid===pid&&!l.done&&+l.sz===z&&l.u>0).reduce((x,l)=>x+(+l.u),0),0);
+const bkRes=(pid,z,skip)=>(S.pick||[]).reduce((a,p)=>p.returned||p.doneBy||p.id===skip?a:a+p.lines.filter(l=>l.pid===pid&&+l.sz===z&&l.u>0).reduce((x,l)=>x+(+l.u),0),0);
 const bkTxt=pid=>{const o=bkOn(pid),k=Object.keys(o).map(Number).sort((a,b)=>b-a);return k.map(z=>fmt(o[z])+" × "+fmt(z)+" kg").join(" · ")};
 function bkCard(it){if(LV<2)return "";const z0=PKSZ.includes(V.bsz)?V.bsz:25,k=+it.kg||0,U=(S.bk||[]).filter(e=>e.pid===it.id&&e.t==="use").sort((a,b)=>b.ts-a.ts).slice(0,10);
  return `<h2>Buckets used</h2><div class="card bku"><label>Bucket size</label><div class="bkz" role="radiogroup" aria-label="Bucket size">${PKSZ.map(z=>`<button type="button" role="radio" aria-checked="${z===z0}" class="${z===z0?"on":""}" data-bsz="${z}">${z} kg</button>`).join("")}</div>
@@ -868,16 +888,17 @@ const slip=(p,op)=>{
   +(q==="wait"&&!l.done?`<small class="wa" style="display:block;margin-left:32px">${esc(l.col)}: sent to the QC section, waiting for the quality check</small>`:"")
   +(q==="fail"&&!l.done?`<small class="bad" style="display:block;margin-left:32px">QC not approved${l.qc.by?" by "+esc(l.qc.by):""}. This product cannot be picked.</small>${LV>=2&&op?`<button class="sec" data-pkqcre="${k}" style="margin:6px 0 0 32px;padding:6px 10px;font-size:13px">Send for QC again</button>`:""}`:"")
   +(q==="ok"&&!l.done?`<small class="ok" style="display:block;margin-left:32px">✓ QC approved by ${esc(l.qc.by)} · batch ${esc(l.qc.bn)} · expires ${esc(l.qc.exp)}. Tick it when picked.</small>`:"")
+  +(()=>{const D=(S.dec||[]).filter(e=>e.slip===k).map(e=>"Decanted "+fmt(e.kg)+" kg"+(e.worker?" by "+esc(e.worker):"")),X=(S.mix||[]).filter(m=>m.slip===k).map(m=>"Mixed "+esc(m.name)+" ("+fmt(m.total)+" kg)"+(m.worker?" by "+esc(m.worker):""));const a=[...D,...X];return a.length?`<small class="mu" style="display:block;margin-left:32px">${a.join(" · ")}. ${p.doneBy?(p.returned?"Put back on stock with the slip.":"Taken off stock when the slip was completed."):"Comes off stock when this slip is completed."}</small>`:""})()
   +(V.pkerr&&V.pkerr.k===k?`<small class="bad" style="display:block;margin:4px 0 0 32px;font-weight:600">${esc(V.pkerr.t)}</small>`:"")+(op&&!l.done&&!q?`<input type="text" autocomplete="off" data-pbn="${k}" placeholder="Batch number heading out (type it, then tick)" value="${esc((V.pbd||{})[k]||"")}" style="margin:6px 0 0 32px;width:calc(100% - 32px)">`:"")+`</div>`}).join("")
  +(V.pkerr&&V.pkerr.id===p.id&&!V.pkerr.k?`<p class="note bad">${esc(V.pkerr.t)}</p>`:"")
- +(op?`<div style="margin-top:12px"><label>Completed by (your name)</label><input list="wl" data-pcn="${p.id}" value="${esc(V.me||"")}" placeholder="Your name"><button data-pdone="${p.id}" style="width:100%;margin-top:8px">Complete picking list</button><p class="note" style="margin-bottom:0">Every product must be ticked first. Completing sends the order to Accounting and Sage.</p></div>`
+ +(op?`<div style="margin-top:12px"><label>Completed by (your name)</label><input list="wl" data-pcn="${p.id}" value="${esc(V.me||"")}" placeholder="Your name"><button data-pdone="${p.id}" style="width:100%;margin-top:8px">Complete picking list</button><p class="note" style="margin-bottom:0">Every product must be ticked first. Completing takes everything on this slip off stock (once) and sends the order to Accounting and Sage.</p></div>`
   :p.returned?`<div class="wa" style="margin-top:10px;font-size:14px">↩ Returned by ${esc(p.returned.by)} on ${p.returned.d}${p.returned.reason?" · "+esc(p.returned.reason):""}. Stock put back.</div>`
   :`<div class="ok" style="margin-top:10px;font-size:14px">✓ Completed by ${esc(p.doneBy)} on ${p.doneAt}${p.acc?` · sent to Accounting (${esc(p.acc.no)}) and queued for Sage`:""}</div><div style="margin-top:10px"><label>Return this slip (puts the products back on stock)</label><input list="wl" data-prn="${p.id}" placeholder="Returned by (name)" style="margin-bottom:6px"><input data-prr="${p.id}" placeholder="Reason (optional)" style="margin-bottom:6px"><button class="sec" data-pret="${p.id}" style="width:100%;color:var(--bad)">↩ Return picking slip</button></div>`)
  +`</div>`};
 function picklv(){
  pkRecol();
  const P=[...(S.pick||[])].reverse(),O=P.filter(p=>!p.doneBy),D=P.filter(p=>p.doneBy&&!p.returned),R=P.filter(p=>p.returned);
- let o=`<button class="sec" id="backpk">← Picking list</button><h1 style="margin-top:12px">Picking list</h1>${V.msg?`<div class="card nt">${esc(V.msg)}</div>`:""}${wl()}<p class="note">Type the batch number of the product heading out, then tick it. It comes off stock from that exact batch only. Coloured products go to the QC section first and are ticked once QC has approved them.</p><h2>Open (${O.length})</h2>`;
+ let o=`<button class="sec" id="backpk">← Picking list</button><h1 style="margin-top:12px">Picking list</h1>${V.msg?`<div class="card nt">${esc(V.msg)}</div>`:""}${wl()}<p class="note">Type the batch number of the product heading out, then tick it. Nothing comes off stock until the whole slip is completed; then every product comes off once, from that exact batch. Coloured products go to the QC section first and are ticked once QC has approved them.</p><h2>Open (${O.length})</h2>`;
  if(!O.length)o+=`<p class="note">No open picking lists. Create one under Create picking list.</p>`;
  O.forEach(p=>o+=slip(p,true));
  o+=`<h2>Completed (${D.length})</h2>`;
@@ -944,13 +965,17 @@ function corders(M){
  const L=(S.orders||[]).filter(o=>o.placed.startsWith(M)&&cfilter(o)).sort((a,b)=>a.placed<b.placed?-1:1);
  return `<h2>Client orders · ${ml(M)}${V.cq?" · "+esc(V.cq):""}</h2>${csearch()}`+(L.length?`<div class="card" style="overflow-x:auto"><table class="rep"><thead><tr><th>Placed</th><th>Needed</th><th>Client</th><th>Product</th><th>KG</th><th>Rep</th><th>Status</th></tr></thead><tbody>${L.map(o=>`<tr><td>${o.placed}</td><td>${o.need}</td><td>${esc(o.client)}</td><td>${esc(pname(o.pid))}</td><td>${fmt(o.kg)}</td><td>${esc(o.rep)}</td><td>${o.done?"Done":"Open"}</td></tr>`).join("")}</tbody></table><p class="note">${L.length} order${L.length>1?"s":""} · ${fmt(L.reduce((a,o)=>a+o.kg,0))} kg</p></div>`:`<p class="note">No client orders for this month${V.cq?" and client":""}.</p>`);
 }
-function pkSince(it,l){const af=e=>e.d>l.d||(e.d===l.d&&l.ts&&e.ts>l.ts);let t=0;[...(S.dec||[]),...(S.mix||[])].forEach(e=>{if(af(e))(e.pack||[]).forEach(p=>{if(p.pid===it.id)t+=p.qty})});return t}
+function pkSince(it,l){const af=e=>e.d>l.d||(e.d===l.d&&l.ts&&e.ts>l.ts);let t=0;[...pkEff(S.dec),...pkEff(S.mix)].forEach(x=>{if(af(x))(x.e.pack||[]).forEach(p=>{if(p.pid===it.id)t+=x.sg*p.qty})});return t}
 const pkgRow=()=>`<div class="pkr pg" style="margin-bottom:10px"><input class="ls" placeholder="Search bucket / bottle" style="margin-bottom:6px"><div class="grid" style="grid-template-columns:2fr 1fr"><div><select class="lp">${prodOpts()}</select></div><div><input class="lk" type="text" inputmode="decimal" placeholder="Qty used"></div></div><div class="bw"></div></div>`;
 const collectPk=sel=>[...document.querySelectorAll(sel+" .pg")].map(r=>({pid:r.querySelector(".lp").value,qty:num(r.querySelector(".lk").value),bn:""})).filter(p=>p.pid&&p.qty>0);
 const packMsg=a=>a&&a.length?" Packaging used: "+a.map(p=>fmt(p.qty)+" × "+pname(p.pid)).join(", ")+".":"";
 // Decanting: containers and size come from the packaging rows (the bucket buttons were removed).
+const pkSize=id=>{const f=S.items.find(i=>i.id===id),m=f&&String(f.n).match(/(\d+(?:[.,]\d+)?)\s*(?:l|lt|ltr|litre|liter|kg)?\b(?!.*\d)/i);return m?parseFloat(m[1].replace(",",".")):0};
+function decKg(P){const k=$("dkg"),n=$("dkgn");if(!k)return;let t=0,miss=[];P.forEach(p=>{const z=pkSize(p.pid);if(z>0)t+=z*p.qty;else miss.push(pname(p.pid))});t=+t.toFixed(2);
+ if(!k.dataset.man)k.value=t>0?t:"";
+ if(n)n.textContent=k.dataset.man?"Typed by hand. Clear the box to work it out from the buckets again.":t>0?P.filter(p=>pkSize(p.pid)>0).map(p=>fmt(p.qty)+" × "+fmt(pkSize(p.pid))+" kg").join(" + ")+" = "+fmt(t)+" kg"+(miss.length?". No size found in "+miss.join(", ")+", so type the kg for it.":"."):miss.length?"No size found in "+miss.join(", ")+". Type the total kg.":"Worked out from the buckets: bucket size × how many used. You can change it."}
 function decPk(){const P=collectPk("#dpk"),q=P.reduce((a,p)=>a+p.qty,0),f=P[0]&&S.items.find(i=>i.id===P[0].pid),m=f&&String(f.n).match(/(\d+(?:[.,]\d+)?)\s*(?:l|lt|ltr|litre|liter|kg)?\b(?!.*\d)/i),z=m?parseFloat(m[1].replace(",",".")):0,d=$("dsz"),dq=$("dq");
- if(d){if(z&&![...d.options].some(o=>+o.value===z))d.add(new Option(z+" L",z));d.value=z?String(z):d.value}if(dq)dq.value=q>0?q:"";return P}
+ if(d){if(z&&![...d.options].some(o=>+o.value===z))d.add(new Option(z+" L",z));d.value=z?String(z):d.value}if(dq)dq.value=q>0?q:"";decKg(P);return P}
 document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#dpk")){decPk();try{dPigCalc()}catch(x){}}});
 document.addEventListener("change",e=>{if(e.target.closest&&e.target.closest("#dpk")){decPk();try{dPigCalc()}catch(x){}}});
 function autoPk(){const r=document.querySelector("#dpk .pg");if(!r)return;const z=+$("dsz").value,it=S.items.find(i=>PKS[z]&&PKS[z].test(i.n))||S.items.find(i=>new RegExp((z<=2?"bottle":"bucket")+".*\\b"+z+"\\s*l\\b","i").test(i.n)),q=num($("dq").value);if(it)r.querySelector(".lp").value=it.id;r.querySelector(".lk").value=q>0?q:"";initBn()}
@@ -1031,7 +1056,7 @@ document.addEventListener("pointerdown",e=>{V.lp=false;clearTimeout(lpT);const h
 ["pointerup","pointercancel"].forEach(n=>document.addEventListener(n,()=>clearTimeout(lpT)));
 document.addEventListener("pointermove",e=>{if(Math.abs(e.clientX-lpX)+Math.abs(e.clientY-lpY)>12)clearTimeout(lpT)});
 const PINS=Object.fromEntries(brOf(BRID).p.map((x,i)=>[x,i+1]));
-const L1=new Set(["panel","chat","home","veh","myperf","clock","deliv","pick","pickl","decant","mixing","mixq","waste","wasteform"]);
+const L1=new Set(["panel","chat","home","veh","myperf","clock","deliv","pick","pickl","decant","shopuse","mixing","mixq","waste","wasteform"]);
 /* After every login (and logout) show the new page from the top, in the operations app and in Accounting. */
 function loginTop(){const go=()=>{try{const c=document.querySelector("#accx .ct");if(c)c.scrollTop=0;scrollTo(0,0)}catch(e){}};go();requestAnimationFrame(go);setTimeout(go,150)}
 function showLogin(emp){
@@ -1064,7 +1089,7 @@ function home(){
  if(LV!==1){const ab=LV===3?`<div class="bar"><button id="accbtn" style="font-size:17px;padding:14px">Open Accounting</button></div>`:`<div class="bar"><button id="acc2btn" style="font-size:17px;padding:14px">Accounting <small style="opacity:.85">· level 3 PIN</small></button></div>`,k=f.indexOf('<div class="bar"><button id="stockbtn"');const cb=`<div class="bar"><button class="sec" id="chatbtn">Chat${chatBadge()}</button></div>`;return out+(k<0?ab+cb+f:f.slice(0,k)+ab+cb+f.slice(k))}
  const n=(S.pick||[]).filter(p=>!p.doneBy).length,b=(id,t)=>`<div class="bar"><button id="${id}" style="font-size:18px;padding:18px">${t}</button></div>`;
  const g=L=>{L=L.filter(Boolean);return `<div class="l1g">`+L.map(([id,t],i)=>`<button id="${id}"${L.length%2&&i===L.length-1?' class="l1w"':""}>${t}</button>`).join("")+`</div>`};
- return out+lg+g([["clkbtn","Worker clock in"],["delbtn","Delivery"]])+board()+g([["pkbtn","Picking list"+(n?" ("+n+")":"")],["decbtn","Decanting"],["mixbtn","Mixing"],["mqbtn","Mixing quantities"],["wstbtn","Waste"],["vehbtn","Vehicles"+(typeof vehBadge==="function"?vehBadge():"")],V.me?["myperfbtn","My performance"]:null,["chatbtn","Chat"+chatBadge()]]);
+ return out+lg+g([["clkbtn","Worker clock in"],["delbtn","Delivery"]])+board()+g([["pkbtn","Picking list"+(n?" ("+n+")":"")],["decbtn","Decanting"],["shopbtn","Shop use"],["mixbtn","Mixing"],["mqbtn","Mixing quantities"],["wstbtn","Waste"],["vehbtn","Vehicles"+(typeof vehBadge==="function"?vehBadge():"")],V.me?["myperfbtn","My performance"]:null,["chatbtn","Chat"+chatBadge()]]);
 }
 const tm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
 function wstat(n){
@@ -1198,12 +1223,12 @@ function qcrepv(){
 }
 function moves(it){
  const M=[],k=+it.kg,pid=it.id,u=kg=>k>0?kg/k:0;
- (S.dec||[]).forEach(e=>{if(e.pid===pid)M.push({d:e.d,ts:e.ts,u:-u(e.kg),bn:e.bn});(e.pig||[]).forEach(p=>{if(p.pid===pid)M.push({d:e.d,ts:e.ts,u:-u(p.kg),bn:p.bn})});(e.pack||[]).forEach(p=>{if(p.pid===pid)M.push({d:e.d,ts:e.ts,u:-p.qty,bn:p.bn})})});
- (S.mix||[]).forEach(m=>{(m.ings||[]).forEach(g=>{if(g.pid===pid)M.push({d:m.d,ts:m.ts,u:-u(g.kg),bn:g.bn})});(m.pigs||[]).forEach(p=>{if(p.pid===pid)M.push({d:m.d,ts:m.ts,u:-u(p.kg),bn:p.bn})});if(m.co1pid===pid)M.push({d:m.d,ts:m.ts,u:-u(m.co1kg||0),bn:m.co1bn});(m.pack||[]).forEach(p=>{if(p.pid===pid)M.push({d:m.d,ts:m.ts,u:-p.qty,bn:p.bn})})});
+ pkEff(S.dec).forEach(x=>{const e=x.e,d=x.d,ts=x.ts,g=x.sg;if(e.pid===pid)M.push({d,ts,u:-g*u(e.kg),bn:e.bn});(e.pig||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-g*u(p.kg),bn:p.bn})});(e.pack||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-g*p.qty,bn:p.bn})})});
+ pkEff(S.mix).forEach(x=>{const m=x.e,d=x.d,ts=x.ts,G=x.sg;(m.ings||[]).forEach(g=>{if(g.pid===pid)M.push({d,ts,u:-G*u(g.kg),bn:g.bn})});(m.pigs||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-G*u(p.kg),bn:p.bn})});if(m.co1pid===pid)M.push({d,ts,u:-G*u(m.co1kg||0),bn:m.co1bn});(m.pack||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-G*p.qty,bn:p.bn})})});
  (S.truck||[]).forEach(t=>{if(t.pid===pid)M.push({d:t.d,ts:t.ts,u:+t.units,bn:t.bn,truck:true})});
  (S.waste||[]).forEach(e=>{if(e.pid===pid)M.push({d:e.d,ts:e.ts,u:-u(e.kg),bn:e.bn})});(S.bk||[]).forEach(e=>{if(e.t==="use"&&e.pid===pid)M.push({d:e.d,ts:e.ts,u:-u((+e.sz||0)*(+e.q||0))})});
  (S.returns||[]).forEach(e=>{if(e.back&&e.pid===pid)M.push({d:e.d,ts:e.ts,u:+u(e.kg),bn:e.bn})});
- (S.pick||[]).forEach(p=>p.lines.forEach(l=>{if(l.pid!==pid||!l.done)return;M.push({d:l.d,ts:l.ts,u:-u(l.kg),bn:l.bn});if(p.returned)M.push({d:p.returned.d,ts:p.returned.ts,u:+u(l.kg),bn:l.bn})}));
+ const lk=pkLinks();(S.pick||[]).forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid!==pid||!l.done||lk.has(p.id+"|"+i))return;M.push({d:l.d,ts:l.ts,u:-u(l.kg),bn:l.bn});if(p.returned)M.push({d:p.returned.d,ts:p.returned.ts,u:+u(l.kg),bn:l.bn})})});
  return M;
 }
 function bLive(it,b,M){
@@ -1712,11 +1737,12 @@ VIEW.exp=()=>{
 function stkRows(){const a=AC();return [...S.items.map(it=>{const m=a.items[it.id]||{},s=stat(it);return {k:"s",id:it.id,name:it.n,cat:it.c,type:"Product",sku:m.sku||"",cost:+m.cost||0,price:+m.price||0,qty:s.on??0,low:crit(s)||drops().some(d=>d.it.id===it.id),it}}),...a.xitems.map(x=>({k:"x",id:x.id,name:x.name,cat:x.type,type:x.type,sku:x.sku||"",cost:+x.cost||0,price:+x.price||0,qty:x.type==="Product"?+x.qty||0:null,low:x.type==="Product"&&+x.min>0&&(+x.qty||0)<=+x.min,x}))]}
 function stkMoves(it){const k=+it.kg,u=kg=>k>0?+(kg/k).toFixed(3):0,M=[];
  it.h.forEach(h=>M.push({d:h.d,t:"Stock count",q:"Count "+h.q,ref:""}));
- (S.dec||[]).forEach(e=>{if(e.pid===it.id)M.push({d:e.d,t:"Decanting",q:-u(e.kg),ref:(e.client||"")+(e.bn?" · batch "+e.bn:"")});(e.pig||[]).forEach(p=>{if(p.pid===it.id)M.push({d:e.d,t:"Decanting pigment",q:-u(p.kg),ref:(e.client||"")+(p.bn?" · batch "+p.bn:"")})});(e.pack||[]).forEach(p=>{if(p.pid===it.id)M.push({d:e.d,t:"Decanting packaging",q:-p.qty,ref:p.bn?"batch "+p.bn:""})})});
- (S.mix||[]).forEach(m=>{(m.ings||[]).forEach(g=>{if(g.pid===it.id)M.push({d:m.d,t:"Mixing ingredient",q:-u(g.kg),ref:m.name+(g.bn?" · batch "+g.bn:"")})});(m.pigs||[]).forEach(p=>{if(p.pid===it.id)M.push({d:m.d,t:"Mixing pigment",q:-u(p.kg),ref:m.name+(p.bn?" · batch "+p.bn:"")})});if(m.co1pid===it.id)M.push({d:m.d,t:"Mixing CO1",q:-u(m.co1kg||0),ref:m.name});(m.pack||[]).forEach(p=>{if(p.pid===it.id)M.push({d:m.d,t:"Mixing packaging",q:-p.qty,ref:m.name})})});
+ const rt=x=>x.sg<0?" (picking slip returned)":x.e.slip?" (picking slip)":"";
+ pkEff(S.dec).forEach(x=>{const e=x.e,d=x.d,g=x.sg,r=rt(x);if(e.pid===it.id)M.push({d,t:"Decanting"+r,q:-g*u(e.kg),ref:(e.client||"")+(e.bn?" · batch "+e.bn:"")});(e.pig||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Decanting pigment"+r,q:-g*u(p.kg),ref:(e.client||"")+(p.bn?" · batch "+p.bn:"")})});(e.pack||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Decanting packaging"+r,q:-g*p.qty,ref:p.bn?"batch "+p.bn:""})})});
+ pkEff(S.mix).forEach(x=>{const m=x.e,d=x.d,G=x.sg,r=rt(x);(m.ings||[]).forEach(g=>{if(g.pid===it.id)M.push({d,t:"Mixing ingredient"+r,q:-G*u(g.kg),ref:m.name+(g.bn?" · batch "+g.bn:"")})});(m.pigs||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Mixing pigment"+r,q:-G*u(p.kg),ref:m.name+(p.bn?" · batch "+p.bn:"")})});if(m.co1pid===it.id)M.push({d,t:"Mixing CO1"+r,q:-G*u(m.co1kg||0),ref:m.name});(m.pack||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Mixing packaging"+r,q:-G*p.qty,ref:m.name})})});
  (S.waste||[]).forEach(e=>{if(e.pid===it.id)M.push({d:e.d,t:"Waste",q:-u(e.kg),ref:e.worker+(e.bn?" · batch "+e.bn:"")})});
  (S.returns||[]).forEach(e=>{if(e.pid===it.id&&e.back)M.push({d:e.d,t:"Stock return",q:u(e.kg),ref:e.client+(e.bn?" · batch "+e.bn:"")})});
- (S.pick||[]).forEach(p=>p.lines.forEach(l=>{if(l.pid===it.id&&l.done){M.push({d:l.d,t:"Picking slip",q:-u(l.kg),ref:p.client+(l.bn?" · batch "+l.bn:"")});if(p.returned)M.push({d:p.returned.d,t:"Picking slip returned",q:u(l.kg),ref:p.client})}}));
+ const lk=pkLinks();(S.pick||[]).forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid===it.id&&l.done&&!lk.has(p.id+"|"+i)){M.push({d:l.d,t:"Picking slip",q:-u(l.kg),ref:p.client+(l.bn?" · batch "+l.bn:"")});if(p.returned)M.push({d:p.returned.d,t:"Picking slip returned",q:u(l.kg),ref:p.client})}})});
  (S.truck||[]).forEach(t=>{if(t.pid===it.id)M.push({d:t.d,t:"Truck delivery",q:+t.units,ref:t.bn?"batch "+t.bn:""})});
  return M.sort((a,b)=>a.d<b.d?1:-1)}
 VIEW.stk=()=>{
@@ -2017,7 +2043,7 @@ function pkInit(){document.querySelectorAll("#pls .pkr").forEach(pkCalc)}
 /* Speed: while one screen is being drawn, each product's stock figures are worked out once and reused (the data cannot change mid-draw). */
 function render(){const own=!STC;if(own)STC=new Map();try{return renderView()}finally{if(own)STC=null}}
 function renderView(){if(window.__syncSeen)window.__syncSeen();document.body.classList.remove("cpdark");const a=document.getElementById("app"),axx=document.getElementById("accx");if(axx)axx.style.display="none";a.style.display="";if(LV===3&&V.acc){a.style.display="none";axx.style.display="block";accRender();return}if(!LV){a.innerHTML="";if(!document.getElementById("pin"))showLogin();return}if(LV===1&&!L1.has(V.view))V.view="home";const fid=document.activeElement&&(document.activeElement.id==="search"||document.activeElement.id==="clq"||document.activeElement.id==="wsearch")?document.activeElement.id:null;
- a.innerHTML=V.view==="panel"?(ROLE?panelv():home()):V.view==="veh"?(typeof vehv==="function"?vehv():home()):V.view==="chat"?chatv():V.view==="home"?home():V.view==="stock"?stock():V.view==="item"?detail():V.view==="add"?addview():V.view==="reports"?reports():V.view==="report"?report():V.view==="decant"?decant():V.view==="decrep"?decrep():V.view==="mixing"?mixing():V.view==="mixq"?mixqv():V.view==="myperf"?(LV===1&&V.me?myperfv():home()):V.view==="emps"?(LV>=2?empv():home()):V.view==="mixqc"?mixqc():V.view==="mixrep"?mixrep():V.view==="qc"?qcview():V.view==="pkqc"?pkqcv():V.view==="qcrep"?qcrepv():V.view==="sales"?salesrep():V.view==="salesrpt"?salesrpt():V.view==="clock"?clockv():V.view==="deliv"?delivv():V.view==="drvrep"?drvrepv():V.view==="perf"?perfv():V.view==="clients"?clientsv():V.view==="client"?clientv():V.view==="pick"?pickv():V.view==="waste"?wastev():V.view==="ret"?retv():V.view==="expiry"?expv():V.view==="wasteform"?wasteformv():V.view==="pickc"?pickcv():V.view==="waord"?(LV>=2?waordv():pickv()):V.view==="pickl"?picklv():V.view==="pickrep"?pickrepv():V.view==="truck"?trkmenu():V.view==="truckin"?truckv():V.view==="trkload"?trkloadv():V.view==="trkrep"?trkrepv():V.view==="workers"?wkview():V.view==="orders"?orders():settings();
+ a.innerHTML=V.view==="panel"?(ROLE?panelv():home()):V.view==="veh"?(typeof vehv==="function"?vehv():home()):V.view==="chat"?chatv():V.view==="home"?home():V.view==="stock"?stock():V.view==="item"?detail():V.view==="add"?addview():V.view==="reports"?reports():V.view==="report"?report():V.view==="decant"?decant():V.view==="shopuse"?shopusev():V.view==="decrep"?decrep():V.view==="mixing"?mixing():V.view==="mixq"?mixqv():V.view==="myperf"?(LV===1&&V.me?myperfv():home()):V.view==="emps"?(LV>=2?empv():home()):V.view==="mixqc"?mixqc():V.view==="mixrep"?mixrep():V.view==="qc"?qcview():V.view==="pkqc"?pkqcv():V.view==="qcrep"?qcrepv():V.view==="sales"?salesrep():V.view==="salesrpt"?salesrpt():V.view==="clock"?clockv():V.view==="deliv"?delivv():V.view==="drvrep"?drvrepv():V.view==="perf"?perfv():V.view==="clients"?clientsv():V.view==="client"?clientv():V.view==="pick"?pickv():V.view==="waste"?wastev():V.view==="ret"?retv():V.view==="expiry"?expv():V.view==="wasteform"?wasteformv():V.view==="pickc"?pickcv():V.view==="waord"?(LV>=2?waordv():pickv()):V.view==="pickl"?picklv():V.view==="pickrep"?pickrepv():V.view==="truck"?trkmenu():V.view==="truckin"?truckv():V.view==="trkload"?trkloadv():V.view==="trkrep"?trkrepv():V.view==="workers"?wkview():V.view==="orders"?orders():settings();
  if(V.view==="pickc"||V.view==="waord")pkInit();
  if(V.view==="truckin")thint();
  if(V.view==="trkload"&&V.autoMail){V.autoMail=false;const m=document.getElementById("mailbtn");if(m)try{m.click()}catch(e){}}
@@ -2082,7 +2108,8 @@ document.addEventListener("change",e=>{const t=e.target,it=S.items.find(i=>i.id=
  if(t.id==="smd"){V.smd=t.value;render()}
  if(t.id==="pmo"&&pmy(t.value)){V.pm=t.value;render()}
  if(t.id==="mymo"&&pmy(t.value)){V.mym=t.value;render()}
- if(t.dataset&&t.dataset.myp){const k={kmon:"cm",pmo:"pm",mymo:"mym"}[t.dataset.myp],T=today(),c=V[k]||T.slice(0,7);V[k]=t.value==="y"?c.slice(0,4):c.length===4?(c===T.slice(0,4)?T.slice(0,7):c+"-12"):c;render()}
+ if(t.id==="sumo"&&pmy(t.value)){V.sum=t.value;render()}
+ if(t.dataset&&t.dataset.myp){const k={kmon:"cm",pmo:"pm",mymo:"mym",sumo:"sum"}[t.dataset.myp],T=today(),c=V[k]||T.slice(0,7);V[k]=t.value==="y"?c.slice(0,4):c.length===4?(c===T.slice(0,4)?T.slice(0,7):c+"-12"):c;render()}
  if(t.classList&&t.classList.contains("pp")){t.closest(".pig").querySelector(".pc").style.display=t.value?"none":""}
  if(t.id==="dmode"){V.dr.mode=t.value;render()}
  if(t.id==="ddate"&&pdv(t.value)){V.dr.date=pdv(t.value);render()}
@@ -2157,6 +2184,7 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   const ings=[...document.querySelectorAll("#ings .ing")].map(r=>({pid:r.querySelector(".ip").value,kg:parseFloat(r.querySelector(".ik").value),bn:(r.querySelector(".bn")||{}).value||""})).filter(g=>g.kg>0);
   if(!worker){err.textContent="Enter the worker name.";return}
   if(!name){err.textContent="Enter the mixture name.";return}
+  const msl=($("mslip")||{}).value||"";if(msl&&!pkOpenLines().some(x=>x.k===msl)){err.textContent="That picking slip is no longer open. Choose another slip, or none.";return}
   if(!$("mcl").value.trim()){err.textContent="Enter the client name (or Stock).";return}
   if(!ings.length){err.textContent="Enter at least one ingredient with its KG.";return}
   const pigs=[...document.querySelectorAll("#pigs .pig")].map(r=>{const a=num(r.querySelector(".pa").value),typed=r.querySelector(".pc").value.trim(),pid=r.querySelector(".pp").value||((S.items.find(i=>isPig(i)&&i.n.replace(/\s+/g,"").toLowerCase()===typed.replace(/\s+/g,"").toLowerCase())||{}).id||"");return {pid:pid||null,colour:pid?pname(pid):r.querySelector(".pc").value.trim(),bn:"",kg:r.querySelector(".pu").value==="g"?a/1000:a}}).filter(p=>p.colour&&p.kg>0).map(p=>({pid:p.pid,colour:p.colour,bn:p.bn,kg:+p.kg.toFixed(4)}));
@@ -2166,8 +2194,8 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   if(bmM){err.textContent=bmM;return}
   if(!kgFix(err,used,"mkgfix"))return;miss.length=0;
   const id2=Math.random().toString(36).slice(2,9),total=+(ings.reduce((a,g)=>a+g.kg,0)+pigs.reduce((a,p)=>a+p.kg,0)+co1kg).toFixed(2);
-  (S.mix=S.mix||[]).push({id:id2,d:today(),ts:Date.now(),worker,name,client:$("mcl").value.trim(),pack:packs,pre:V.pre||null,pigs,co1,co1pid,co1bn,co1kg,ings:ings.map(g=>({pid:g.pid,bn:g.bn,kg:+g.kg.toFixed(4)})),total,qc:null});save();
-  V.msg="Sent to QC: "+name+". QC has been notified to record the temperatures and the brush-out test approval."+packMsg(collectPk("#mpk"))+(miss.length?" Set KG per unit on "+miss.join(", ")+" so the stock deduction applies.":"");V.view="mixing";render();scrollTo(0,0)}
+  (S.mix=S.mix||[]).push({id:id2,d:today(),ts:Date.now(),worker,name,client:$("mcl").value.trim(),pack:packs,pre:V.pre||null,pigs,co1,co1pid,co1bn,co1kg,ings:ings.map(g=>({pid:g.pid,bn:g.bn,kg:+g.kg.toFixed(4)})),total,qc:null,...(msl?{slip:msl}:{})});save();
+  V.msg="Sent to QC: "+name+". QC has been notified to record the temperatures and the brush-out test approval."+(msl?" It comes off stock once, when the picking slip for "+$("mcl").value.trim()+" is completed.":"")+packMsg(collectPk("#mpk"))+(miss.length?" Set KG per unit on "+miss.join(", ")+" so the stock deduction applies.":"");V.view="mixing";render();scrollTo(0,0)}
  else if(id==="saveqc"){const m=(S.mix||[]).find(x=>x.id===V.mid),err=$("qerr"),st=parseFloat($("qs").value),gel=parseFloat($("qg").value),peak=parseFloat($("qp").value),r=$("qr").value;
   if(isNaN(st)||isNaN(gel)||isNaN(peak)){err.textContent="Fill in start temperature, gel time and peak temperature.";return}
   if(!$("qw").value||$("qw").value==="__new"){err.textContent="Choose who did the QC.";return}
@@ -2175,6 +2203,7 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   m.qc={st,gel,peak,ok:r==="1",by:$("qw").value.trim(),d:today()};save();V.msg="QC saved for "+m.name+": "+(m.qc.ok?"Approved":"Not approved")+".";V.view=V.from==="qc"?"qc":"mixing";render();scrollTo(0,0)}
  else if(id==="delmix"){if(t.dataset.sure){S.mix=(S.mix||[]).filter(x=>x.id!==V.mid);save();V.view=V.from==="qc"?"qc":"mixing";V.msg="";render()}else{t.dataset.sure=1;t.textContent="Tap again to delete this mix and put the stock back";t.style.color="var(--bad)"}}
  else if(id==="decbtn"){V.view="decant";V.msg="";render();scrollTo(0,0)}
+ else if(id==="shopbtn"){V.view="shopuse";render();scrollTo(0,0)}
  else if(id==="empaddb"&&LV>=2){const n=$("empadd").value.trim().replace(/\s+/g," ");if(!n)return empMsg("Type the employee’s name.",1);if(actStaff().some(x=>x.toLowerCase()===n.toLowerCase()))return empMsg(n+" is already on the list.",1);S.staff=[...actStaff(),n];ensureEmp();if(!S.emp[n]){const g=empGen();if(g)S.emp[n]=g}save();V.empnew=n;render();const bx=$("empnewbox");if(bx)bx.scrollIntoView({block:"center"})}
  else if(id==="dother"){V.dord="-";V.dsel=[];V.dsv="";if(V.me&&!openTrip(V.me))V.ddrv=V.me;render();const f=$("dform");if(f)f.scrollIntoView({block:"start",behavior:"smooth"})}
  else if(id==="dcancel"){V.dord=null;V.dsel=[];V.dsv="";render()}
@@ -2195,8 +2224,8 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   if(!p)return;if(!nm){if(inp){inp.placeholder="Enter your name first";inp.focus()}return}
   const nq=p.lines.filter(l=>l.col&&!(l.qc&&l.qc.ok)).length;if(nq){V.pkerr={id:p.id,t:nq+" coloured product"+(nq>1?"s are":" is")+" not QC approved yet. Picking can’t be completed until QC approves "+(nq>1?"them":"it")+"."};render();return}
   const left=p.lines.filter(l=>!l.done).length;if(left){V.pkerr={id:p.id,t:"Tick every product before completing. "+left+" still to pick."};render();return}
-  p.doneBy=nm;p.doneAt=today();V.pkerr=null;save();V.msg="Picking list for "+p.client+" completed by "+nm+". Getting an invoice number…";render();
-  pickToAcc(p,()=>{V.msg="Picking list for "+p.client+" completed by "+nm+". "+QMSG("invoice");render()}).then(dr=>{save();V.msg="Picking list for "+p.client+" completed by "+nm+". Sent to Accounting as draft invoice "+dr.no+" and queued for Sage.";render()})}
+  p.doneBy=nm;p.doneAt=today();p.doneTs=Date.now();p.lines.forEach(l=>{l.d=p.doneAt;l.ts=p.doneTs});V.pkerr=null;save();V.msg="Picking list for "+p.client+" completed by "+nm+". Stock taken off. Getting an invoice number…";render();
+  pickToAcc(p,()=>{V.msg="Picking list for "+p.client+" completed by "+nm+". Stock taken off. "+QMSG("invoice");render()}).then(dr=>{save();V.msg="Picking list for "+p.client+" completed by "+nm+". Stock taken off. Sent to Accounting as draft invoice "+dr.no+" and queued for Sage.";render()})}
  else if(id==="trkbtn"){V.view="truck";V.msg="";render();scrollTo(0,0)}
  else if(t.dataset.tdel){const d0=(S.truck||[]).find(x=>x.id===t.dataset.tdel);if(d0&&d0.bn){const i0=S.items.find(i=>i.id===d0.pid),b0=i0&&bFind(i0,d0.bn);if(b0&&!b0.h.length){b0.est=Math.max(0,(+b0.est||0)-d0.units);if(b0.est<=0)i0.bt=i0.bt.filter(x=>x!==b0)}}S.truck=(S.truck||[]).filter(x=>x.id!==t.dataset.tdel);save();render()}
  else if(id==="savetruck"){const err=$("terr"),pid=$("tp").value,it=S.items.find(i=>i.id===pid),d=$("td").value;let u=parseFloat($("tu").value),k=parseFloat($("tk").value);
@@ -2361,10 +2390,11 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   (S.orders=S.orders||[]).push({id:Math.random().toString(36).slice(2,9),rep:rp,client:cl,pid,kg,placed:pl,need:nd,done:false,ts:Date.now()});save();
   V.msg="Order sent to the Order sheet: "+cl+", "+fmt(kg)+" kg of "+pname(pid)+", needed "+nd+".";render();scrollTo(0,0)}
  else if(t.dataset.deld){S.dec=(S.dec||[]).filter(x=>x.id!==t.dataset.deld);save();render()}
- else if(id==="savedec"){decPk();const err=$("derr"),pr=S.items.find(i=>i.id===$("dp").value),pgc=S.items.find(i=>i.id===$("dpig").value&&isPig(i)),colour=pgc?pgc.n:$("dpig").value==="__o"?$("dc").value.trim():"",qty=parseFloat($("dq").value),kg=parseFloat($("dkg").value),size=+$("dsz").value,client=$("dcl").value.trim(),worker=$("dw").value.trim();
+ else if(id==="savedec"){decPk();const err=$("derr"),pr=S.items.find(i=>i.id===$("dp").value),pgc=S.items.find(i=>i.id===$("dpig").value&&isPig(i)),colour=pgc?pgc.n:$("dpig").value==="__o"?$("dc").value.trim():"",qty=parseFloat($("dq").value),kg=parseFloat($("dkg").value),size=+$("dsz").value,shop=V.dfor==="shop",client=shop?"":$("dcl").value.trim(),worker=$("dw").value.trim(),dsl=shop?"":($("dslip")||{}).value||"";
   if(!pr){err.textContent="Choose a product.";return}
+  if(dsl&&!pkOpenLines().some(x=>x.k===dsl)){err.textContent="That picking slip is no longer open. Choose another slip, or none.";return}
   if(!worker){err.textContent="Enter the worker name.";return}
-  if(!client){err.textContent="Enter the client name.";return}
+  if(!client&&!shop){err.textContent="Enter the client name.";return}
   if(!colour){err.textContent=$("dpig").value==="__o"?"Type the colour.":"Choose a colour.";return}
   if(!(qty>0)){err.textContent="Add the packaging used (bucket or bottle, and how many).";return}
   if(!(kg>0)){err.textContent="Enter the total KG used.";return}
@@ -2372,8 +2402,8 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   const bnMain=($("dbw").querySelector(".bn")||{}).value||"",packD=collectPk("#dpk"),bmD=bVerify([{pid:pr.id,bn:bnMain,label:pr.n}]);
   if(bmD){err.textContent=bmD;return}
   if(!kgFix(err,[pr.id,...pigD.map(p=>p.pid)],"dkgfix"))return;
-  (S.dec=S.dec||[]).push({id:Math.random().toString(36).slice(2,9),d:today(),ts:Date.now(),pid:pr.id,worker,client,colour,size,qty,kg:+kg.toFixed(2),bn:bnMain,pack:packD,...(pigD.length?{pig:pigD,pct:+pgc.pct||null}:{})});save();
-  const st=stat(pr);V.msg="Saved: "+qty+" × "+size+" L "+colour+" for "+client+" ("+fmt(kg)+" kg) deducted from "+pr.n+"."+(pigD.length?" Pigment: "+kq(pigD[0].kg)+" kg "+pigD[0].colour+" deducted.":"")+packMsg(S.dec[S.dec.length-1].pack)+(st.on!==null?" On hand is now "+fmt(st.on)+".":" Enter a count to track on-hand stock.")+(pr.kg>0?"":" Set KG per unit on this product so the deduction applies.");render();scrollTo(0,0)}
+  (S.dec=S.dec||[]).push({id:Math.random().toString(36).slice(2,9),d:today(),ts:Date.now(),pid:pr.id,worker,client,colour,size,qty,kg:+kg.toFixed(2),bn:bnMain,pack:packD,...(pigD.length?{pig:pigD,pct:+pgc.pct||null}:{}),...(dsl?{slip:dsl}:{}),...(shop?{use:"shop"}:{})});save();
+  const st=stat(pr);V.msg=dsl?"Saved: "+qty+" × "+size+" L "+colour+" for "+client+" ("+fmt(kg)+" kg of "+pr.n+(pigD.length?", "+kq(pigD[0].kg)+" kg "+pigD[0].colour:"")+"). It comes off stock once, when the picking slip for "+client+" is completed.":"Saved: "+qty+" × "+size+" L "+colour+" for "+(shop?"shop use":client)+" ("+fmt(kg)+" kg) deducted from "+pr.n+"."+(shop?" Added to the Shop use section.":"")+(pigD.length?" Pigment: "+kq(pigD[0].kg)+" kg "+pigD[0].colour+" deducted.":"")+packMsg(S.dec[S.dec.length-1].pack)+(st.on!==null?" On hand is now "+fmt(st.on)+".":" Enter a count to track on-hand stock.")+(pr.kg>0?"":" Set KG per unit on this product so the deduction applies.");render();scrollTo(0,0)}
  else if(id==="settings"){V.view="settings";render()}
  else if(id==="empbtn"){V.view="emps";V.empnew=null;render();scrollTo(0,0)}
  else if(id==="bkcsave"&&it&&LV>=2){const ts=Date.now(),ev=[...document.querySelectorAll("[data-bkc]")].filter(x=>x.value.trim()!=="").map((x,j)=>({id:"bk"+ts.toString(36)+j,ts,d:today(),pid:it.id,t:"c",sz:+x.dataset.bkc,q:Math.max(0,Math.round(num(x.value)))})).filter(e=>!isNaN(e.q));if(!ev.length){$("bkerr").className="note bad";$("bkerr").textContent="Type a count for at least one size.";return}(S.bk=S.bk||[]).push(...ev);save();V.bmsg={id:it.id,t:"Bucket count saved: "+ev.map(e=>e.q+" × "+e.sz+" kg").join(", ")};render()}
@@ -2599,7 +2629,7 @@ async function slCol(db,path){
  {return await new Promise((res,rej)=>{let u=null,done=false;try{u=db.collection(path).onSnapshot(q=>{if(q.metadata&&q.metadata.fromCache)return;if(done)return;done=true;try{u&&u()}catch(x){}res(vs(q.docs))},rej)}catch(x){rej(x)}})}}
 function loadSales(){liveLoad(1)}
 function slCalc(id,k){const X=id===BRID?{pk:S.pick||[],dc:(S.acc&&S.acc.docs)||[]}:SL.B[id]||{pk:[],dc:[]},[a,z]=slRange(k),r={u:0,kg:0,r:0,n:0};
- X.pk.forEach(p=>{if(p.returned)return;(p.lines||[]).forEach(l=>{if(!l.done||!l.d||l.d<a||l.d>z)return;r.u+=+l.u>0?+l.u:1;r.kg+=+l.kg||0})});
+ X.pk.forEach(p=>{if(p.returned||!p.doneBy)return;(p.lines||[]).forEach(l=>{if(!l.done||!l.d||l.d<a||l.d>z)return;r.u+=+l.u>0?+l.u:1;r.kg+=+l.kg||0})});
  X.dc.forEach(d=>{if(d.type!=="invoice"||d.status==="Draft"||d.status==="Cancelled"||!d.date||d.date<a||d.date>z)return;r.r+=invNet(d);r.n++});
  return r}
 const kgf=n=>Math.round(n).toLocaleString("en-ZA")+" kg";
@@ -2830,8 +2860,12 @@ function bwApply(k){const z=bwZ(k),q=Math.max(0,Math.round(num(($("bw-"+k)||{}).
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-bwz],[data-bws]");if(!t)return;
  if(t.dataset.bwz){const g=t.closest("[data-bw]"),k=g.dataset.bw;(V.bw=V.bw||{})[k]=+t.dataset.bwz;g.querySelectorAll("[data-bwz]").forEach(b=>{const on=b===t;b.classList.toggle("on",on);b.setAttribute("aria-checked",on)});bwApply(k);return}
  const k=t.dataset.bwk,i=$("bw-"+k);if(!i)return;i.value=Math.max(0,(Math.round(num(i.value))||0)+ +t.dataset.bws)||"";bwApply(k)});
-document.addEventListener("input",e=>{const id=e.target.id||"";if(id.startsWith("bw-"))bwApply(id.slice(3));if(id==="dkg"){if(e.target.value.trim())e.target.dataset.man="1";else delete e.target.dataset.man;const k=$("bw-dec");if(k&&+k.value>0){const p=$("bwp-dec"),pr=S.items.find(i=>i.id===($("dp")||{}).value);if(p)p.textContent=k.value+" × "+bwZ("dec")+" L · "+fmt(+e.target.value||0)+" kg comes off "+(pr?pr.n:"the source product")+" and the buckets come off packaging stock."}}});
+document.addEventListener("input",e=>{const id=e.target.id||"";if(id.startsWith("bw-"))bwApply(id.slice(3));if(id==="dkg"){if(e.target.value.trim())e.target.dataset.man="1";else delete e.target.dataset.man;try{decPk();dPigCalc()}catch(x){}const k=$("bw-dec");if(k&&+k.value>0){const p=$("bwp-dec"),pr=S.items.find(i=>i.id===($("dp")||{}).value);if(p)p.textContent=k.value+" × "+bwZ("dec")+" L · "+fmt(+e.target.value||0)+" kg comes off "+(pr?pr.n:"the source product")+" and the buckets come off packaging stock."}}});
 document.addEventListener("change",e=>{if(e.target.id==="dp"&&$("bw-dec"))bwApply("dec")});
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-dfor]");if(!t)return;V.dfor=t.dataset.dfor;const sh=V.dfor==="shop";
+ document.querySelectorAll("[data-dfor]").forEach(b=>{const on=b===t;b.classList.toggle("on",on);b.setAttribute("aria-checked",on)});
+ const w=$("dclw"),n=$("dshopn"),b=$("savedec");if(w)w.style.display=sh?"none":"";if(n)n.style.display=sh?"":"none";if(b)b.textContent=sh?"Decant for shop use and deduct from stock":"Decant and deduct from stock";if(sh&&$("dslip"))$("dslip").value=""});
+document.addEventListener("change",e=>{const t=e.target,c=t.id==="dslip"?$("dcl"):t.id==="mslip"?$("mcl"):null;if(!c||!t.value)return;const o=t.selectedOptions[0];if(o&&o.dataset.cl)c.value=o.dataset.cl});
 /* ---- chat & notices ---- */
 const ROOMS=()=>[{id:"all",n:"All branches"},...BR.map(b=>({id:b.id,n:""+b.n}))];
 const CH={m:{},sub:{},err:""};
