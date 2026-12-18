@@ -216,7 +216,7 @@ body.cpdark .cph{background:var(--hd)}body.cpdark .tag2{background:#331214;color
 .dfor{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.dfor button{background:var(--in);color:var(--tx);border:1.5px solid var(--bd);padding:12px 4px;font-size:16px;font-weight:700;min-height:48px}.dfor button.on{background:var(--ac);color:#fff;border-color:var(--ac)}.dfor button:not(.on){background:var(--in)!important;background-image:none!important;color:var(--tx)!important;border:1.5px solid var(--bd)!important;box-shadow:none!important}
 .bkz{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:12px}.bkz button{background:var(--in);color:var(--tx);border:1.5px solid var(--bd);padding:12px 2px;font-size:15px;font-weight:600;min-height:48px}.bkz button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .bkq{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:6px}.bkq button{font-size:22px;padding:0;min-height:48px}.bkq input{text-align:center;font-size:20px;font-weight:600}
-.l1g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px}.l1g button{width:100%;font-size:17px;padding:18px 10px;min-height:64px}.l1g .l1w{grid-column:1/-1}
+.l1g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px}.l1g button{width:100%;font-size:17px;padding:18px 10px;min-height:64px}.l1g .l1w{grid-column:1/-1} .piimg{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:10px;background:var(--in);margin-bottom:8px}.pinone{display:flex;align-items:center;justify-content:center;height:120px;border:2px dashed var(--bd);border-radius:10px;color:var(--mu);font-size:15px}
 /* ================= POLISH (look only) =================
    A softer, more modern finish: light background, soft shadows, rounder cards,
    livelier buttons and clear focus rings. Delete this block to go back to the old look. */
@@ -314,7 +314,9 @@ function repairDefaults(){S.items=S.items||[];S.cats=S.cats||[];const del=new Se
  if(S.items.some(i=>/akperox/i.test(i.n)))have.add(nk("Akperox A50/30"));
  DEFS().forEach(([n,c,o])=>{const k=nk(n);if(have.has(k)||del.has(k))return;if(!S.cats.includes(c))S.cats.push(c);let id=did(n);while(S.items.some(i=>i.id===id))id+="-x";S.items.push(Object.assign({id,n,c,h:[]},o||{}));have.add(k);ch=true});
  return ch}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(syncPush)syncPush()};
+/* Product photos can be big: if this device's storage is full, keep everything except the photos here (they stay in shared storage). */
+const lsPut=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){try{localStorage.setItem(KEY,JSON.stringify(S,(k,v)=>k==="pimg"?undefined:v))}catch(e2){}}};
+const save=()=>{lsPut();if(syncPush)syncPush()};
 (function(){S.seeded=S.seeded||[];if(S.seeded.includes("akperox"))return;S.seeded.push("akperox");
  if(S.items.some(i=>/akperox/i.test(i.n))){save();return}
  if(!S.cats.includes("Catalyst"))S.cats.push("Catalyst");
@@ -380,7 +382,7 @@ function alerts(){
  return `<div class="card nt"><div class="ntt" style="margin-bottom:6px">! Low stock: ${l.length} to order</div>`+l.map(x=>`<div class="h" data-id="${x.i.id}" style="cursor:pointer"><span>${esc(x.i.n)} <small class="mu">${esc(x.i.c)}</small></span><span class="${x.s.left<1?"bad":"wa"}">${crit(x.s)?"":""}${x.s.on} left · order ${x.s.ord}</span></div>`).join("")+`</div>`;
 }
 function homeFull(){
- let out=`<div class="logo"><img alt="Atlin Chemicals" src="${LOGO}"><h1>Atlin App Production</h1></div><div class="bar"><button class="sec" id="clkbtn">Worker clock in</button></div><div class="bar"><button class="sec" id="delbtn">Delivery</button></div>${board()}<div class="bar"><button id="stockbtn" style="font-size:18px;padding:14px">Stock</button><button id="trkbtn" style="font-size:18px;padding:14px">Truck stop</button></div><div class="bar"><button class="sec" id="orders">Order sheet${(()=>{const n=new Set([...S.items.filter(i=>stat(i).ord>0).map(i=>i.id),...drops().map(d=>d.it.id)]).size;return n?" ("+n+")":""})()}</button><button class="sec" id="report">Reports</button><button class="sec" id="settings">Settings</button></div><div class="bar"><button class="sec" id="empbtn">Employees</button><button class="sec" id="vehbtn">Vehicles${typeof vehBadge==="function"?vehBadge():""}</button></div><div class="bar"><button class="sec" id="wstbtn">Waste</button><button class="sec" id="retbtn">↩ Stock returns</button></div><div class="bar"><button id="srbtn">Sales rep</button><button id="pkbtn">Picking list${(()=>{const n=(S.pick||[]).filter(p=>!p.doneBy).length;return n?" ("+n+")":""})()}</button><button id="clbtn">Clients</button></div><div class="bar"><button id="decbtn">Decanting</button><button id="mixbtn">Mixing</button><button id="qcbtn">QC${(()=>{const n=(S.mix||[]).filter(m=>!m.qc).length+pkQcWait().length;return n?" ("+n+")":""})()}</button></div><div class="bar"><button id="mqbtn">Mixing quantities</button><button id="shopbtn">Shop use</button></div>
+ let out=`<div class="logo"><img alt="Atlin Chemicals" src="${LOGO}"><h1>Atlin App Production</h1></div><div class="bar"><button class="sec" id="clkbtn">Worker clock in</button></div><div class="bar"><button class="sec" id="delbtn">Delivery</button></div>${board()}<div class="bar"><button id="stockbtn" style="font-size:18px;padding:14px">Stock</button><button id="trkbtn" style="font-size:18px;padding:14px">Truck stop</button></div><div class="bar"><button class="sec" id="orders">Order sheet${(()=>{const n=new Set([...S.items.filter(i=>stat(i).ord>0).map(i=>i.id),...drops().map(d=>d.it.id)]).size;return n?" ("+n+")":""})()}</button><button class="sec" id="report">Reports</button><button class="sec" id="settings">Settings</button></div><div class="bar"><button class="sec" id="empbtn">Employees</button><button class="sec" id="vehbtn">Vehicles${typeof vehBadge==="function"?vehBadge():""}</button><button class="sec" id="pinfobtn">Product information</button></div><div class="bar"><button class="sec" id="wstbtn">Waste</button><button class="sec" id="retbtn">↩ Stock returns</button></div><div class="bar"><button id="srbtn">Sales rep</button><button id="pkbtn">Picking list${(()=>{const n=(S.pick||[]).filter(p=>!p.doneBy).length;return n?" ("+n+")":""})()}</button><button id="clbtn">Clients</button></div><div class="bar"><button id="decbtn">Decanting</button><button id="mixbtn">Mixing</button><button id="qcbtn">QC${(()=>{const n=(S.mix||[]).filter(m=>!m.qc).length+pkQcWait().length;return n?" ("+n+")":""})()}</button></div><div class="bar"><button id="mqbtn">Mixing quantities</button><button id="shopbtn">Shop use</button></div>
  ${typeof vehAlert==="function"?vehAlert():""}${expAlert()}${truckAlert()}${dropAlert()}${qcAlert()}${alerts()}`;
  return out;
 }
@@ -414,6 +416,7 @@ function detail(){
  <div><label>Date</label><input type="date" id="cd" value="${today()}"></div>
  <div><label>Delivered since last count</label><input type="text" inputmode="decimal" id="cr" value="0"></div></div>
  <button id="savec" style="width:100%;margin-top:10px">Save count</button></div>
+ ${piCard(it)}
  ${bCard(it)}
  <h2>History</h2><div class="card">`;
  if(!s.h.length)o+=`<span class="mu">No counts yet</span>`;
@@ -423,6 +426,51 @@ function detail(){
  <button class="link" id="delitem" style="margin-top:8px">Delete this item</button></div>`;
  return o;
 }
+/* ---------- Product information: a photo and a short description per product ----------
+   Saved on the product (pimg = small JPEG, pdesc = text). Added on each product's count page;
+   anyone (Level 1 too) can look a product up by name under Product information. */
+const PI_MAX=300;
+function piCard(it){
+ const ph=it.pimg?`<img src="${it.pimg}" alt="Photo of ${esc(it.n)}" class="piimg">`:`<div class="pinone">No photo yet</div>`;
+ return `<h2>Product information</h2><div class="card" id="picard">${ph}
+ <div class="bar" style="margin:8px 0 10px"><button class="sec" id="piphoto" data-pid="${it.id}">${it.pimg?"Retake photo":"Take photo"}</button>${it.pimg?`<button class="sec" id="pidelph" data-pid="${it.id}">Remove photo</button>`:""}</div>
+ <input id="pifile" type="file" accept="image/*" capture="environment" style="display:none">
+ <label for="pidesc">What the product is and what it does</label><textarea id="pidesc" data-pid="${it.id}" rows="3" maxlength="${PI_MAX}" placeholder="e.g. Clear gel coat for pool shells. Gives a hard, shiny, waterproof finish.">${esc(it.pdesc||"")}</textarea>
+ <p class="note" id="pimsg" style="margin:6px 0 0">Saved for all staff. Workers can look this up under Product information.</p></div>`;
+}
+function piHits(q){
+ q=q.trim().toLowerCase();if(!q)return [];
+ const w=q.split(/\s+/);
+ return S.items.filter(i=>{const t=(i.n+" "+i.c+" "+(i.pdesc||"")).toLowerCase();return w.every(x=>t.includes(x))})
+  .sort((a,b)=>{const an=a.n.toLowerCase().startsWith(q)?0:1,bn=b.n.toLowerCase().startsWith(q)?0:1;return an-bn||(!!b.pimg||!!b.pdesc)-(!!a.pimg||!!a.pdesc)||a.n.localeCompare(b.n)}).slice(0,20);
+}
+function piRes(){
+ const q=V.pq||"";if(!q.trim())return `<p class="note">Type a product name above to see its photo and description.</p>`;
+ const L=piHits(q);if(!L.length)return `<p class="note">No product matches “${esc(q.trim())}”.</p>`;
+ return L.map(i=>`<div class="card pires">${i.pimg?`<img src="${i.pimg}" alt="Photo of ${esc(i.n)}" class="piimg">`:""}<div style="font-weight:700;font-size:18px">${esc(i.n)} <small class="mu" style="font-size:13px;font-weight:400">${esc(i.c)}</small></div>${i.pdesc?`<p style="margin:6px 0 0;white-space:pre-wrap">${esc(i.pdesc)}</p>`:`<p class="note" style="margin:6px 0 0">No description yet.${LV>=2?" Add one on this product’s count page.":""}</p>`}${LV>=2?`<button class="link" data-piopen="${i.id}" style="margin-top:6px">Open count page</button>`:""}</div>`).join("");
+}
+function pinfov(){
+ return `<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Product information</h1>
+ <input id="piq" type="search" autocomplete="off" placeholder="Search a product, e.g. GB61C" value="${esc(V.pq||"")}" style="margin-bottom:12px;font-size:18px">
+ <div id="pires">${piRes()}</div>`;
+}
+/* Make a photo small enough to share: longest side 720 px, JPEG. */
+function piShrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{try{const sc=Math.min(1,720/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);let q=.72,d=c.toDataURL("image/jpeg",q);while(d.length>110000&&q>.35){q-=.1;d=c.toDataURL("image/jpeg",q)}ok(d)}catch(e){URL.revokeObjectURL(u);no(e)}};
+ im.onerror=()=>{URL.revokeObjectURL(u);no(new Error("bad image"))};im.src=u})}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("#pinfobtn,#piphoto,#pidelph,[data-piopen]");if(!t||!LV)return;
+ if(t.id==="pinfobtn"){V.view="pinfo";render();scrollTo(0,0);const q=$("piq");if(q)q.focus();return}
+ if(t.dataset.piopen){V.view="item";V.id=t.dataset.piopen;render();scrollTo(0,0);setTimeout(()=>{const c=$("picard");if(c)c.scrollIntoView({block:"center"})},50);return}
+ const it=S.items.find(i=>i.id===t.dataset.pid);if(!it)return;
+ if(t.id==="piphoto"){const f=$("pifile");if(f){f.value="";f.click()}return}
+ if(t.id==="pidelph"){if(t.dataset.sure){delete it.pimg;save();render();return}t.dataset.sure=1;t.textContent="Tap again to remove the photo"}
+});
+document.addEventListener("change",async e=>{const t=e.target;
+ if(t.id==="pifile"&&t.files&&t.files[0]){const it=S.items.find(i=>i.id===V.id),m=$("pimsg");if(!it)return;if(m)m.textContent="Saving photo…";
+  try{it.pimg=await piShrink(t.files[0]);save();render()}catch(err){if(m){m.textContent="That photo could not be read. Try again, or choose a JPG or PNG picture.";m.classList.add("bad")}}}
+ if(t.id==="pidesc"){const it=S.items.find(i=>i.id===t.dataset.pid);if(!it)return;const v=t.value.trim().slice(0,PI_MAX);if(v===(it.pdesc||""))return;if(v)it.pdesc=v;else delete it.pdesc;save();const m=$("pimsg");if(m)m.textContent="Description saved."}
+});
+document.addEventListener("input",e=>{if(e.target.id!=="piq")return;V.pq=e.target.value;const r=$("pires");if(r)r.innerHTML=piRes()});
 function orders(){
  let o=`<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Order sheet</h1>`;let n=0;o+=ordExtra();
  S.cats.forEach(c=>{const l=S.items.filter(i=>i.c===c).map(i=>({i,s:stat(i)})).filter(x=>x.s.ord>0);
@@ -1062,7 +1110,7 @@ document.addEventListener("pointerdown",e=>{V.lp=false;clearTimeout(lpT);const h
 ["pointerup","pointercancel"].forEach(n=>document.addEventListener(n,()=>clearTimeout(lpT)));
 document.addEventListener("pointermove",e=>{if(Math.abs(e.clientX-lpX)+Math.abs(e.clientY-lpY)>12)clearTimeout(lpT)});
 const PINS=Object.fromEntries(brOf(BRID).p.map((x,i)=>[x,i+1]));
-const L1=new Set(["panel","chat","home","veh","myperf","clock","deliv","pick","pickl","decant","shopuse","mixing","mixq","waste","wasteform"]);
+const L1=new Set(["panel","chat","home","veh","pinfo","myperf","clock","deliv","pick","pickl","decant","shopuse","mixing","mixq","waste","wasteform"]);
 /* After every login (and logout) show the new page from the top, in the operations app and in Accounting. */
 function loginTop(){const go=()=>{try{const c=document.querySelector("#accx .ct");if(c)c.scrollTop=0;scrollTo(0,0)}catch(e){}};go();requestAnimationFrame(go);setTimeout(go,150)}
 function showLogin(emp){
@@ -1095,7 +1143,7 @@ function home(){
  if(LV!==1){const ab=LV===3?`<div class="bar"><button id="accbtn" style="font-size:17px;padding:14px">Open Accounting</button></div>`:`<div class="bar"><button id="acc2btn" style="font-size:17px;padding:14px">Accounting <small style="opacity:.85">· level 3 PIN</small></button></div>`,k=f.indexOf('<div class="bar"><button id="stockbtn"');const cb=`<div class="bar"><button class="sec" id="chatbtn">Chat${chatBadge()}</button></div>`;return out+(k<0?ab+cb+f:f.slice(0,k)+ab+cb+f.slice(k))}
  const n=(S.pick||[]).filter(p=>!p.doneBy).length,b=(id,t)=>`<div class="bar"><button id="${id}" style="font-size:18px;padding:18px">${t}</button></div>`;
  const g=L=>{L=L.filter(Boolean);return `<div class="l1g">`+L.map(([id,t],i)=>`<button id="${id}"${L.length%2&&i===L.length-1?' class="l1w"':""}>${t}</button>`).join("")+`</div>`};
- return out+lg+g([["clkbtn","Worker clock in"],["delbtn","Delivery"]])+board()+g([["pkbtn","Picking list"+(n?" ("+n+")":"")],["decbtn","Decanting"],["shopbtn","Shop use"],["mixbtn","Mixing"],["mqbtn","Mixing quantities"],["wstbtn","Waste"],["vehbtn","Vehicles"+(typeof vehBadge==="function"?vehBadge():"")],V.me?["myperfbtn","My performance"]:null,["chatbtn","Chat"+chatBadge()]]);
+ return out+lg+g([["clkbtn","Worker clock in"],["delbtn","Delivery"]])+board()+g([["pkbtn","Picking list"+(n?" ("+n+")":"")],["decbtn","Decanting"],["shopbtn","Shop use"],["mixbtn","Mixing"],["mqbtn","Mixing quantities"],["wstbtn","Waste"],["vehbtn","Vehicles"+(typeof vehBadge==="function"?vehBadge():"")],["pinfobtn","Product information"],V.me?["myperfbtn","My performance"]:null,["chatbtn","Chat"+chatBadge()]]);
 }
 const tm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
 function wstat(n){
@@ -2049,7 +2097,7 @@ function pkInit(){document.querySelectorAll("#pls .pkr").forEach(pkCalc)}
 /* Speed: while one screen is being drawn, each product's stock figures are worked out once and reused (the data cannot change mid-draw). */
 function render(){const own=!STC;if(own)STC=new Map();try{return renderView()}finally{if(own)STC=null}}
 function renderView(){if(window.__syncSeen)window.__syncSeen();document.body.classList.remove("cpdark");const a=document.getElementById("app"),axx=document.getElementById("accx");if(axx)axx.style.display="none";a.style.display="";if(LV===3&&V.acc){a.style.display="none";axx.style.display="block";accRender();return}if(!LV){a.innerHTML="";if(!document.getElementById("pin"))showLogin();return}if(LV===1&&!L1.has(V.view))V.view="home";const fid=document.activeElement&&(document.activeElement.id==="search"||document.activeElement.id==="clq"||document.activeElement.id==="wsearch")?document.activeElement.id:null;
- a.innerHTML=V.view==="panel"?(ROLE?panelv():home()):V.view==="veh"?(typeof vehv==="function"?vehv():home()):V.view==="chat"?chatv():V.view==="home"?home():V.view==="stock"?stock():V.view==="item"?detail():V.view==="add"?addview():V.view==="reports"?reports():V.view==="report"?report():V.view==="decant"?decant():V.view==="shopuse"?shopusev():V.view==="decrep"?decrep():V.view==="mixing"?mixing():V.view==="mixq"?mixqv():V.view==="myperf"?(LV===1&&V.me?myperfv():home()):V.view==="emps"?(LV>=2?empv():home()):V.view==="mixqc"?mixqc():V.view==="mixrep"?mixrep():V.view==="qc"?qcview():V.view==="pkqc"?pkqcv():V.view==="qcrep"?qcrepv():V.view==="sales"?salesrep():V.view==="salesrpt"?salesrpt():V.view==="clock"?clockv():V.view==="deliv"?delivv():V.view==="drvrep"?drvrepv():V.view==="perf"?perfv():V.view==="clients"?clientsv():V.view==="client"?clientv():V.view==="pick"?pickv():V.view==="waste"?wastev():V.view==="ret"?retv():V.view==="expiry"?expv():V.view==="wasteform"?wasteformv():V.view==="pickc"?pickcv():V.view==="waord"?(LV>=2?waordv():pickv()):V.view==="pickl"?picklv():V.view==="pickrep"?pickrepv():V.view==="truck"?trkmenu():V.view==="truckin"?truckv():V.view==="trkload"?trkloadv():V.view==="trkrep"?trkrepv():V.view==="workers"?wkview():V.view==="orders"?orders():settings();
+ a.innerHTML=V.view==="panel"?(ROLE?panelv():home()):V.view==="veh"?(typeof vehv==="function"?vehv():home()):V.view==="pinfo"?pinfov():V.view==="chat"?chatv():V.view==="home"?home():V.view==="stock"?stock():V.view==="item"?detail():V.view==="add"?addview():V.view==="reports"?reports():V.view==="report"?report():V.view==="decant"?decant():V.view==="shopuse"?shopusev():V.view==="decrep"?decrep():V.view==="mixing"?mixing():V.view==="mixq"?mixqv():V.view==="myperf"?(LV===1&&V.me?myperfv():home()):V.view==="emps"?(LV>=2?empv():home()):V.view==="mixqc"?mixqc():V.view==="mixrep"?mixrep():V.view==="qc"?qcview():V.view==="pkqc"?pkqcv():V.view==="qcrep"?qcrepv():V.view==="sales"?salesrep():V.view==="salesrpt"?salesrpt():V.view==="clock"?clockv():V.view==="deliv"?delivv():V.view==="drvrep"?drvrepv():V.view==="perf"?perfv():V.view==="clients"?clientsv():V.view==="client"?clientv():V.view==="pick"?pickv():V.view==="waste"?wastev():V.view==="ret"?retv():V.view==="expiry"?expv():V.view==="wasteform"?wasteformv():V.view==="pickc"?pickcv():V.view==="waord"?(LV>=2?waordv():pickv()):V.view==="pickl"?picklv():V.view==="pickrep"?pickrepv():V.view==="truck"?trkmenu():V.view==="truckin"?truckv():V.view==="trkload"?trkloadv():V.view==="trkrep"?trkrepv():V.view==="workers"?wkview():V.view==="orders"?orders():settings();
  if(V.view==="pickc"||V.view==="waord")pkInit();
  if(V.view==="truckin")thint();
  if(V.view==="trkload"&&V.autoMail){V.autoMail=false;const m=document.getElementById("mailbtn");if(m)try{m.click()}catch(e){}}
@@ -2480,7 +2528,7 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
    inflight=null}
   if(did&&!ro)try{await db.doc(DBP+"meta/rev").set({t:Date.now()})}catch(e){}
   busy=false;bar()}
- function changed(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+ function changed(){lsPut();
   {const o=document.getElementById("outboard");if(LV&&V.view==="clock"&&o)o.outerHTML=outBoard()}
   const f=document.activeElement,typing=f&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName);
   if(!LV){}else if(V.view==="panel"&&ROLE&&!V.acc){if(window.__liveChanged)window.__liveChanged()}else if(LV===3&&V.acc){if(!A.m&&!A.ed&&!typing)accRender();else dirty=true}
@@ -2494,7 +2542,7 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
    first.v.docs.forEach(d=>{const x=d.data(),k=d.id;last["v/"+k]=cs(x);if(k.startsWith("acc.")){acc[k.slice(4)]=clone(x.v);hasAcc=true}else N[k]=clone(x.v)});
    LISTS.forEach(p=>{const a=first[p].docs.map(d=>{const x=d.data(),q=lcol(p)+"/"+d.id;last[q]=cs(x);om[q]=x.o;return {o:+x.o||0,id:d.id,v:clone(x.v)}}).sort((a,b)=>a.o-b.o||(a.id<b.id?-1:1)).map(r=>r.v);if(!a.length)return;if(p.startsWith("acc.")){acc[p.slice(4)]=a;hasAcc=true}else N[p]=a});
    if(hasAcc){N.acc=Object.assign(accDef(),acc)}
-   S=N;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+   S=N;lsPut();
   }
   ready=true;state="ok";
   if(!any){ensureEmp();push()}else{const a=repairDefaults(),b=ensureEmp();if(a||b)save()}
