@@ -430,14 +430,20 @@ function detail(){
    Saved on the product (pimg = small JPEG, pdesc = text). Added on each product's count page;
    anyone (Level 1 too) can look a product up by name under Product information. */
 const PI_MAX=300;
-function piCard(it){
- const ph=it.pimg?`<img src="${it.pimg}" alt="Photo of ${esc(it.n)}" class="piimg">`:`<div class="pinone">No photo yet</div>`;
- return `<h2>Product information</h2><div class="card" id="picard">${ph}
- <div class="bar" style="margin:8px 0 10px"><button class="sec" id="piphoto" data-pid="${it.id}">${it.pimg?"Retake photo":"Take photo"}</button>${it.pimg?`<button class="sec" id="pidelph" data-pid="${it.id}">Remove photo</button>`:""}</div>
- <input id="pifile" type="file" accept="image/*" capture="environment" style="display:none">
- <label for="pidesc">What the product is and what it does</label><textarea id="pidesc" data-pid="${it.id}" rows="3" maxlength="${PI_MAX}" placeholder="e.g. Clear gel coat for pool shells. Gives a hard, shiny, waterproof finish.">${esc(it.pdesc||"")}</textarea>
- <p class="note" id="pimsg" style="margin:6px 0 0">Saved for all staff. Workers can look this up under Product information.</p></div>`;
+function piCard(it,rcv){
+ if(rcv&&it.pimg&&it.pdesc)return `<details class="card" id="picard" style="margin:10px 0 0"><summary style="cursor:pointer;font-weight:600">Product information (saved) · tap to see or change</summary><div style="margin-top:10px">${piInner(it)}</div></details>`;
+ if(rcv)return `<div class="card" id="picard" style="margin:10px 0 0;border:2px dashed var(--bd)"><div style="font-weight:700;margin-bottom:2px">New product? Add its product information</div><p class="note" style="margin:0 0 8px">A photo and a short description of what it is and does. Workers can look it up under Product information.</p>${piInner(it)}</div>`;
+ return `<h2>Product information</h2><div class="card" id="picard">${piInner(it)}</div>`;
 }
+function piInner(it){
+ const ph=it.pimg?`<img src="${it.pimg}" alt="Photo of ${esc(it.n)}" class="piimg">`:`<div class="pinone">No photo yet</div>`;
+ return `${ph}
+ <div class="bar" style="margin:8px 0 10px"><button class="sec" id="piphoto" data-pid="${it.id}">${it.pimg?"Retake photo":"Take photo"}</button>${it.pimg?`<button class="sec" id="pidelph" data-pid="${it.id}">Remove photo</button>`:""}</div>
+ <input id="pifile" data-pid="${it.id}" type="file" accept="image/*" capture="environment" style="display:none">
+ <label for="pidesc">What the product is and what it does</label><textarea id="pidesc" data-pid="${it.id}" rows="3" maxlength="${PI_MAX}" placeholder="e.g. Clear gel coat for pool shells. Gives a hard, shiny, waterproof finish.">${esc(it.pdesc||"")}</textarea>
+ <p class="note" id="pimsg" style="margin:6px 0 0">Saved for all staff. Workers can look this up under Product information.</p>`;
+}
+function piRedraw(it){const c=$("picard");if(!c)return;const w=document.createElement("div");w.innerHTML=piCard(it,V.view==="truckin");const n=w.querySelector("#picard");if(n.tagName==="DETAILS")n.open=true;c.replaceWith(n)}
 function piHits(q){
  q=q.trim().toLowerCase();if(!q)return [];
  const w=q.split(/\s+/);
@@ -463,11 +469,11 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
  if(t.dataset.piopen){V.view="item";V.id=t.dataset.piopen;render();scrollTo(0,0);setTimeout(()=>{const c=$("picard");if(c)c.scrollIntoView({block:"center"})},50);return}
  const it=S.items.find(i=>i.id===t.dataset.pid);if(!it)return;
  if(t.id==="piphoto"){const f=$("pifile");if(f){f.value="";f.click()}return}
- if(t.id==="pidelph"){if(t.dataset.sure){delete it.pimg;save();render();return}t.dataset.sure=1;t.textContent="Tap again to remove the photo"}
+ if(t.id==="pidelph"){if(t.dataset.sure){delete it.pimg;save();piRedraw(it);return}t.dataset.sure=1;t.textContent="Tap again to remove the photo"}
 });
 document.addEventListener("change",async e=>{const t=e.target;
- if(t.id==="pifile"&&t.files&&t.files[0]){const it=S.items.find(i=>i.id===V.id),m=$("pimsg");if(!it)return;if(m)m.textContent="Saving photo…";
-  try{it.pimg=await piShrink(t.files[0]);save();render()}catch(err){if(m){m.textContent="That photo could not be read. Try again, or choose a JPG or PNG picture.";m.classList.add("bad")}}}
+ if(t.id==="pifile"&&t.files&&t.files[0]){const it=S.items.find(i=>i.id===t.dataset.pid),m=$("pimsg");if(!it)return;if(m)m.textContent="Saving photo…";
+  try{it.pimg=await piShrink(t.files[0]);save();piRedraw(it)}catch(err){if(m){m.textContent="That photo could not be read. Try again, or choose a JPG or PNG picture.";m.classList.add("bad")}}}
  if(t.id==="pidesc"){const it=S.items.find(i=>i.id===t.dataset.pid);if(!it)return;const v=t.value.trim().slice(0,PI_MAX);if(v===(it.pdesc||""))return;if(v)it.pdesc=v;else delete it.pdesc;save();const m=$("pimsg");if(m)m.textContent="Description saved."}
 });
 document.addEventListener("input",e=>{if(e.target.id!=="piq")return;V.pq=e.target.value;const r=$("pires");if(r)r.innerHTML=piRes()});
@@ -984,12 +990,12 @@ function dropAlert(){
 }
 function recvSince(it,l){return (S.truck||[]).filter(t=>t.pid===it.id&&(t.d>l.d||(t.d===l.d&&l.ts&&t.ts>l.ts))).reduce((a,t)=>a+t.units,0)}
 function recv(it,a,b){return (S.truck||[]).filter(t=>t.pid===it.id&&(t.d>a.d||(t.d===a.d&&a.ts&&t.ts>a.ts))&&!(t.d>b.d||(t.d===b.d&&b.ts&&t.ts>b.ts))).reduce((x,t)=>x+t.units,0)}
-function thint(){const it=S.items.find(i=>i.id===$("tp").value),h=$("thint");if(!h)return;h.textContent=!it?"":+it.kg>0?"KG per unit: "+it.kg+". Units and KG fill in automatically.":"KG per unit is not set. Enter both units and KG and it will be saved for this product."}
+function thint(){const it=S.items.find(i=>i.id===$("tp").value),h=$("thint");if(!h)return;{const b=$("tpi");if(b&&(b.dataset.pid||"")!==(it?it.id:"")){b.dataset.pid=it?it.id:"";b.innerHTML=it?piCard(it,true):""}}h.textContent=!it?"":+it.kg>0?"KG per unit: "+it.kg+". Units and KG fill in automatically.":"KG per unit is not set. Enter both units and KG and it will be saved for this product."}
 function truckv(){
  const T=[...(S.truck||[])].reverse().slice(0,30);
  let o=`<button class="sec" id="backtrk">← Truck stop</button><h1 style="margin-top:12px">Receive stock</h1>${V.msg?`<div class="card nt">${esc(V.msg)}</div>`:""}
  <div class="card" id="scanc"><button id="scanbtn" style="width:100%;font-size:18px;padding:14px">Scan product with camera</button><input id="scanf" type="file" accept="image/*" capture="environment" style="display:none"><div id="scanout"><p class="note" style="margin:8px 2px 0">Take a clear, close photo of the product label. The app reads the product, weight, batch number and expiry date, then you only enter how many units arrived. Stock is added to ${esc(BRN)} only.</p></div></div>
- <div class="card"><div class="pkr"><label>Product arrived</label><input class="ls" placeholder="Search product" style="margin-bottom:6px"><select class="lp" id="tp" style="margin-bottom:6px">${prodOpts()}</select></div><p class="note" id="thint" style="margin:0 0 10px"></p>
+ <div class="card"><div class="pkr"><label>Product arrived</label><input class="ls" placeholder="Search product" style="margin-bottom:6px"><select class="lp" id="tp" style="margin-bottom:6px">${prodOpts()}</select></div><p class="note" id="thint" style="margin:0 0 10px"></p><div id="tpi" style="margin:-4px 0 12px"></div>
  <label>Batch number (optional)</label><input id="tb" placeholder="Batch on the delivery" style="margin-bottom:10px">
  <label>Expiry date (optional)</label><input id="tx" type="date" style="margin-bottom:10px">
  <label>Date arrived</label><input id="td" type="date" value="${today()}" style="margin-bottom:10px">
