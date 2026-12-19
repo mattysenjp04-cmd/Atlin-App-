@@ -420,7 +420,7 @@ function detail(){
  ${bCard(it)}
  <h2>History</h2><div class="card">`;
  if(!s.h.length)o+=`<span class="mu">No counts yet</span>`;
- [...s.h].reverse().forEach(x=>{o+=`<div class="h"><span>${x.d}</span><span>${x.q} on hand${x.r?" · +"+x.r+" delivered":""}</span><button class="link" data-delc="${x.d}|${x.q}">✕</button></div>`});
+ [...s.h].reverse().forEach(x=>{o+=`<div class="h"><span>${x.d}</span><span>${x.q} on hand${x.r?" · +"+x.r+" delivered":""}</span><button class="link" data-delc="${x.d}|${x.q}" aria-label="Delete this count" title="Delete this count" style="color:var(--bad)">✕</button></div>`});
  o+=`</div><h2>Item</h2><div class="card"><div class="grid"><div><label>Name</label><input id="rn" value="${esc(it.n)}"></div>
  <div><label>Category</label><select id="rc">${S.cats.map(c=>`<option ${c===it.c?"selected":""}>${esc(c)}</option>`).join("")}</select></div></div>
  <button class="link" id="delitem" style="margin-top:8px">Delete this item</button></div>`;
@@ -2477,7 +2477,7 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   else{it.h=it.h.filter(x=>x.d!==d);it.h.push({d,q,r,ts:Date.now()});if($("cx").value)it.exp=$("cx").value}
   save();render()}
  else if(t.dataset.bfin&&it){const b=it.bt[+t.dataset.bfin];if(b){const res=bSave(it,b.n,0,today(),0);V.bmsg={id:it.id,t:"Batch "+b.n+" finished. Total on hand: "+fmt(res.tot)}}save();render()}
- else if(t.dataset.delc&&it){const[d,q]=t.dataset.delc.split("|");const k=it.h.findIndex(x=>x.d===d&&String(x.q)===q);if(k>=0)it.h.splice(k,1);(it.bt||[]).forEach(b=>{b.h=b.h.filter(x=>x.d!==d);if(b.h.length&&bQ(b)>0)b.done=false});save();render()}
+ else if(t.dataset.delc&&it){const[d,q]=t.dataset.delc.split("|");askOk("Are you sure you want to delete the count of "+q+" on hand from "+d+" for "+it.n+"? This cannot be undone.",()=>{const it2=S.items.find(i=>i.id===it.id)||it,k=it2.h.findIndex(x=>x.d===d&&String(x.q)===q);if(k<0)return;it2.h.splice(k,1);(it2.bt||[]).forEach(b=>{b.h=b.h.filter(x=>x.d!==d);if(b.h.length&&bQ(b)>0)b.done=false});save();render()})}
  else if(id==="delitem"&&it){if(t.dataset.sure){defGone(it.n);S.items=S.items.filter(i=>i!==it);save();V.view="stock";render()}else{t.dataset.sure=1;t.textContent="Tap again to delete "+it.n+" and all its counts";t.style.color="var(--bad)"}}
  else if(id==="additem"){V.view="add";render();scrollTo(0,0)}
  else if(id==="saveitem"){const n=$("an").value.trim();let c=$("ac").value;const err=$("aerr");
