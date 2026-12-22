@@ -364,7 +364,7 @@ const stCopy=c=>Object.assign({},c,{h:c.h.slice()});
 function stat(it){if(STC){const c=STC.get(it);if(c)return stCopy(c);const r=stat0(it);STC.set(it,r);return stCopy(r)}return stat0(it)}
 function stat0(it){
  const h=[...it.h].sort((a,b)=>a.d<b.d?-1:1);
- const lastc=h.length?h[h.length-1]:null;let on=lastc?lastc.q:null;const dk=lastc?decSince(it,lastc):0,rc=lastc?recvSince(it,lastc):0,pu=lastc?pkSince(it,lastc):0;if(on!==null&&((dk>0&&+it.kg>0)||rc>0||pu>0))on=Math.round(Math.max(0,on+rc-pu-(dk>0&&+it.kg>0?dk/it.kg:0))*100)/100;if(it.bt&&it.bt.length){const M0=moves(it);on=Math.round(bAct(it).reduce((a,b)=>a+bLive(it,b,M0),0)*100)/100}
+ const lastc=h.length?h[h.length-1]:null;let on=lastc?lastc.q:null;const dk=lastc?decSince(it,lastc):0,rc=lastc?recvSince(it,lastc):0,pu=lastc?pkSince(it,lastc):0;if(on!==null&&((dk!==0&&+it.kg>0)||rc>0||pu!==0))on=Math.round(Math.max(0,on+rc-pu-(dk!==0&&+it.kg>0?dk/it.kg:0))*100)/100;if(it.bt&&it.bt.length){const M0=moves(it);on=Math.round(bAct(it).reduce((a,b)=>a+bLive(it,b,M0),0)*100)/100}
  let use=0,days=0;
  for(let i=Math.max(1,h.length-S.cfg.last);i<h.length;i++){
   use+=Math.max(0,h[i-1].q+(+h[i].r||0)+recv(it,h[i-1],h[i])-h[i].q);days+=dd(h[i-1].d,h[i].d)}
@@ -383,7 +383,7 @@ function alerts(){
 }
 function homeFull(){
  let out=`<div class="logo"><img alt="Atlin Chemicals" src="${LOGO}"><h1>Atlin App Production</h1></div><div class="bar"><button class="sec" id="clkbtn">Worker clock in</button></div><div class="bar"><button class="sec" id="delbtn">Delivery</button></div>${board()}<div class="bar"><button id="stockbtn" style="font-size:18px;padding:14px">Stock</button><button id="trkbtn" style="font-size:18px;padding:14px">Truck stop</button></div><div class="bar"><button class="sec" id="orders">Order sheet${(()=>{const n=new Set([...S.items.filter(i=>stat(i).ord>0).map(i=>i.id),...drops().map(d=>d.it.id)]).size;return n?" ("+n+")":""})()}</button><button class="sec" id="report">Reports</button><button class="sec" id="settings">Settings</button></div><div class="bar"><button class="sec" id="empbtn">Employees</button><button class="sec" id="vehbtn">Vehicles${typeof vehBadge==="function"?vehBadge():""}</button><button class="sec" id="pinfobtn">Product information</button></div><div class="bar"><button class="sec" id="wstbtn">Waste</button><button class="sec" id="retbtn">↩ Stock returns</button></div><div class="bar"><button id="srbtn">Sales rep</button><button id="pkbtn">Picking list${(()=>{const n=(S.pick||[]).filter(p=>!p.doneBy).length;return n?" ("+n+")":""})()}</button><button id="clbtn">Clients</button></div><div class="bar"><button id="decbtn">Decanting</button><button id="mixbtn">Mixing</button><button id="qcbtn">QC${(()=>{const n=(S.mix||[]).filter(m=>!m.qc).length+pkQcWait().length;return n?" ("+n+")":""})()}</button></div><div class="bar"><button id="mqbtn">Mixing quantities</button><button id="shopbtn">Shop use</button></div>
- ${typeof vehAlert==="function"?vehAlert():""}${expAlert()}${truckAlert()}${dropAlert()}${qcAlert()}${alerts()}`;
+ ${typeof vehAlert==="function"?vehAlert():""}${expAlert()}${truckAlert()}${dropAlert()}${qcAlert()}${retAlert()}${alerts()}`;
  return out;
 }
 function stock(){
@@ -540,7 +540,14 @@ async function dl(){
    A decant or mix made for a slip line (e.slip = "slipId|line") is held until the slip is completed and then deducted on the completion date;
    that slip line then deducts nothing itself, so the product is never taken off twice. Returning the slip puts it back. */
 const pkLinks=()=>new Set([...(S.dec||[]),...(S.mix||[])].map(e=>e.slip).filter(Boolean));
-function pkEff(L){const P=new Map((S.pick||[]).map(p=>[p.id,p])),o=[];(L||[]).forEach(e=>{const p=e.slip?P.get(String(e.slip).split("|")[0]):null;if(!p){o.push({e,d:e.d,ts:e.ts,sg:1});return}if(!p.doneBy)return;o.push({e,d:p.doneAt,ts:p.doneTs||e.ts,sg:1});if(p.returned)o.push({e,d:p.returned.d,ts:p.returned.ts,sg:-1})});return o}
+/* Stock returns wait for approval. A client return with "Add back to stock" ticked, or a returned picking slip, only goes back on stock
+   once a Level 2 or higher login approves it, on the approval date. Rejected ones stay off stock. Returns saved before this change
+   (no pend flag) went back on stock at once, so they keep doing that. These give the date the stock went back on, or null. */
+const rtBk=e=>!e||!e.back||e.rj||(e.pend&&!e.ap)?null:e.ap?{d:e.ap.d,ts:e.ap.ts}:{d:e.d,ts:e.ts};
+const pkBk=p=>{const r=p&&p.returned;return !r||r.rj||(r.pend&&!r.ap)?null:r.ap?{d:r.ap.d,ts:r.ap.ts}:{d:r.d,ts:r.ts}};
+const rtWait=()=>(S.returns||[]).filter(e=>e.back&&e.pend&&!e.ap&&!e.rj);
+const pkWait=()=>(S.pick||[]).filter(p=>p.doneBy&&p.returned&&p.returned.pend&&!p.returned.ap&&!p.returned.rj);
+function pkEff(L){const P=new Map((S.pick||[]).map(p=>[p.id,p])),o=[];(L||[]).forEach(e=>{const p=e.slip?P.get(String(e.slip).split("|")[0]):null;if(!p){o.push({e,d:e.d,ts:e.ts,sg:1});return}if(!p.doneBy)return;o.push({e,d:p.doneAt,ts:p.doneTs||e.ts,sg:1});const b=pkBk(p);if(b)o.push({e,d:b.d,ts:b.ts,sg:-1})});return o}
 const pkHeld=e=>{if(!e||!e.slip)return null;const p=(S.pick||[]).find(x=>x.id===String(e.slip).split("|")[0]);return p&&!p.doneBy?p:null};
 const pkOpenLines=()=>(S.pick||[]).filter(p=>!p.doneBy&&!p.returned).flatMap(p=>p.lines.map((l,i)=>({p,l,i,k:p.id+"|"+i})));
 const pkLinkOpts=()=>{const L=pkOpenLines();return `<option value="">Not for a picking slip (comes off stock now)</option>`+L.map(x=>`<option value="${x.k}" data-cl="${esc(x.p.client)}">${esc(x.p.client)} · ${esc(pname(x.l.pid))}${x.l.col?" "+esc(x.l.col):""} · ${fmt(x.l.kg)} kg · slip ${x.p.d}</option>`).join("")};
@@ -550,8 +557,8 @@ function decSince(it,last){
  let t=0;pkEff(S.dec).forEach(x=>{if(!af(x))return;const e=x.e;if(e.pid===it.id)t+=x.sg*e.kg;(e.pig||[]).forEach(p=>{if(p.pid===it.id)t+=x.sg*p.kg})});
  pkEff(S.mix).forEach(x=>{if(!af(x))return;const m=x.e;m.ings.forEach(g=>{if(g.pid===it.id)t+=x.sg*g.kg});(m.pigs||[]).forEach(p=>{if(p.pid===it.id)t+=x.sg*p.kg});if(m.co1pid===it.id)t+=x.sg*(m.co1kg||0)});
  (S.waste||[]).forEach(e=>{if(e.pid===it.id&&af(e))t+=e.kg});(S.bk||[]).forEach(e=>{if(e.t==="use"&&e.pid===it.id&&af(e))t+=(+e.sz||0)*(+e.q||0)});
- (S.returns||[]).forEach(e=>{if(e.back&&e.pid===it.id&&af(e))t-=e.kg});
- const lk=pkLinks();(S.pick||[]).forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid!==it.id||!l.done||lk.has(p.id+"|"+i))return;if(af({d:l.d,ts:l.ts}))t+=l.kg;if(p.returned&&af({d:p.returned.d,ts:p.returned.ts}))t-=l.kg})});
+ (S.returns||[]).forEach(e=>{const b=rtBk(e);if(b&&e.pid===it.id&&af(b))t-=e.kg});
+ const lk=pkLinks();(S.pick||[]).forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid!==it.id||!l.done||lk.has(p.id+"|"+i))return;if(af({d:l.d,ts:l.ts}))t+=l.kg;const b=pkBk(p);if(b&&af(b))t-=l.kg})});
  return t;
 }
 const SZ=[1,2,5,10,25];
@@ -694,6 +701,9 @@ async function mdl(){
   await d.save({filename:"mixing-qc-"+V.dr.mode+"-"+R.a+".csv",data:"\uFEFF"+L.join("\r\n")});
  }catch(e){if(!e||e.code!=="declined")m.textContent="Could not save the file."}
 }
+function retAlert(){if(LV<2)return "";const A=rtWait(),B=pkWait(),n=A.length+B.length;if(!n)return "";
+ const nm=[...A.map(e=>pname(e.pid)+" ("+fmt(e.kg)+" kg)"),...B.map(p=>"picking slip for "+p.client)];
+ return `<div class="card nt" data-goret="1" style="cursor:pointer"><div class="ntt" style="margin-bottom:4px">${n} stock return${n>1?"s":""} waiting for approval</div><div class="mu" style="font-size:14px">${nm.slice(0,5).map(esc).join(", ")}${nm.length>5?"…":""}. Tap to approve before ${n>1?"they go":"it goes"} back on stock.</div></div>`}
 function qcAlert(){
  const P=(S.mix||[]).filter(m=>!m.qc),K=pkQcWait();if(!P.length&&!K.length)return "";
  const n=P.length+K.length,nm=[...P.map(m=>m.name),...K.map(x=>pname(x.l.pid)+" ("+x.l.col+")")];
@@ -866,7 +876,7 @@ const pkColOpts=()=>`<option value="">No colour (plain)</option>`+S.items.filter
 function bkOn(pid){const E=(S.bk||[]).filter(e=>e.pid===pid&&e.t!=="use"),o={};
  [...new Set(E.map(e=>+e.sz))].forEach(z=>{const Z=E.filter(e=>+e.sz===z).sort((a,b)=>a.ts-b.ts),c=[...Z].reverse().find(e=>e.t==="c"),t0=c?c.ts:0;let n=c?+c.q:0;
   Z.forEach(e=>{if(e.ts>t0){if(e.t==="in")n+=+e.q;else if(e.t==="out")n-=+e.q}});
-  (S.pick||[]).forEach(p=>{if(p.returned||!p.doneBy)return;p.lines.forEach(l=>{if(l.pid===pid&&l.done&&+l.sz===z&&l.u>0&&(l.ts||0)>t0)n-=+l.u})});o[z]=n});return o}
+  (S.pick||[]).forEach(p=>{if(pkBk(p)||!p.doneBy)return;p.lines.forEach(l=>{if(l.pid===pid&&l.done&&+l.sz===z&&l.u>0&&(l.ts||0)>t0)n-=+l.u})});o[z]=n});return o}
 const bkHas=pid=>false;
 const bkRes=(pid,z,skip)=>(S.pick||[]).reduce((a,p)=>p.returned||p.doneBy||p.id===skip?a:a+p.lines.filter(l=>l.pid===pid&&+l.sz===z&&l.u>0).reduce((x,l)=>x+(+l.u),0),0);
 const bkTxt=pid=>{const o=bkOn(pid),k=Object.keys(o).map(Number).sort((a,b)=>b-a);return k.map(z=>fmt(o[z])+" × "+fmt(z)+" kg").join(" · ")};
@@ -940,6 +950,7 @@ function waText(p){const t=pkKg(p),st=slipSt(p);
 const waHref=p=>{const n=waNum($("waph")?$("waph").value:waPhone(p.client));return "https://wa.me/"+n+"?text="+encodeURIComponent(waText(p))};
 const waWeb=(p,ph)=>{const n=waNum(ph!=null?ph:($("waph")?$("waph").value:waPhone(p.client)));return "https://web.whatsapp.com/send?"+(n?"phone="+n+"&":"")+"text="+encodeURIComponent(waText(p))};
 function waBox(p){const ph=waPhone(p.client);return `<div class="card" style="margin:10px 0 0;background:var(--in)"><label for="waph">Client's WhatsApp number</label><input id="waph" data-waid="${p.id}" type="tel" inputmode="tel" value="${esc(ph)}" placeholder="e.g. 082 123 4567 (blank: pick a contact in WhatsApp)" style="margin-bottom:8px"><a id="walink" href="${esc("https://wa.me/"+waNum(ph)+"?text="+encodeURIComponent(waText(p)))}" target="_blank" rel="noopener" style="display:block;text-align:center;background:#1f8f4e;color:#fff;border-radius:10px;padding:12px;font-weight:700;text-decoration:none">Open WhatsApp with this slip</a><a id="wawlink" href="${esc(waWeb(p,ph))}" target="_blank" rel="noopener" style="display:block;text-align:center;background:#fff;color:#1f8f4e;border:2px solid #1f8f4e;border-radius:10px;padding:10px;font-weight:700;text-decoration:none;margin-top:8px">Open in WhatsApp Web</a><div style="display:flex;gap:8px;margin-top:8px"><button class="sec" data-wacp="${p.id}" style="flex:1;padding:8px;font-size:14px">Copy message</button><button class="link" data-wa="${p.id}">Close</button></div><p class="note" id="wamsg" style="margin-bottom:0">WhatsApp (phone app) or WhatsApp Web (computer, signed in at web.whatsapp.com) opens with the slip typed out. Check it and tap send there. Numbers starting with 0 get +27 added. The number is remembered for ${esc(p.client)}.</p></div>`}
+const pkRetTxt=p=>{const r=p.returned;return r.rj?"Not put back on stock: rejected by "+esc(r.rj.by)+" on "+r.rj.d+(r.rj.why?" ("+esc(r.rj.why)+")":"")+".":r.pend&&!r.ap?"Waiting in Stock returns for approval before the stock goes back on hand.":r.ap?"Stock put back on "+r.ap.d+", approved by "+esc(r.ap.by)+".":"Stock put back."};
 const slip=(p,op)=>{
  const dn=p.lines.filter(l=>l.done).length;
  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><span><b>${esc(p.client)}</b>${p.src==="wa"?` <span style="font-size:13px;font-weight:600;color:#1f8f4e">WhatsApp</span>`:""}${p.dl===true?` <span class="wa" style="font-size:13px;font-weight:600">Delivery</span>`:p.dl===false?` <span class="mu" style="font-size:13px">Normal</span>`:""}<small class="mu" style="display:block">${p.d} · made out by ${esc(p.by)} · ${dn}/${p.lines.length} picked</small></span>${LV>=2?`<span style="display:flex;gap:4px;align-items:center;flex:none"><button class="sec" data-wa="${p.id}" style="padding:6px 10px;font-size:13px">WhatsApp</button><button class="link" data-pkdel="${p.id}">✕</button></span>`:""}</div>`+(LV>=2&&V.wa===p.id?waBox(p):"")
@@ -948,12 +959,12 @@ const slip=(p,op)=>{
   +(q==="wait"&&!l.done?`<small class="wa" style="display:block;margin-left:32px">${esc(l.col)}: sent to the QC section, waiting for the quality check</small>`:"")
   +(q==="fail"&&!l.done?`<small class="bad" style="display:block;margin-left:32px">QC not approved${l.qc.by?" by "+esc(l.qc.by):""}. This product cannot be picked.</small>${LV>=2&&op?`<button class="sec" data-pkqcre="${k}" style="margin:6px 0 0 32px;padding:6px 10px;font-size:13px">Send for QC again</button>`:""}`:"")
   +(q==="ok"&&!l.done?`<small class="ok" style="display:block;margin-left:32px">✓ QC approved by ${esc(l.qc.by)} · batch ${esc(l.qc.bn)} · expires ${esc(l.qc.exp)}. Tick it when picked.</small>`:"")
-  +(()=>{const D=(S.dec||[]).filter(e=>e.slip===k).map(e=>"Decanted "+fmt(e.kg)+" kg"+(e.worker?" by "+esc(e.worker):"")),X=(S.mix||[]).filter(m=>m.slip===k).map(m=>"Mixed "+esc(m.name)+" ("+fmt(m.total)+" kg)"+(m.worker?" by "+esc(m.worker):""));const a=[...D,...X];return a.length?`<small class="mu" style="display:block;margin-left:32px">${a.join(" · ")}. ${p.doneBy?(p.returned?"Put back on stock with the slip.":"Taken off stock when the slip was completed."):"Comes off stock when this slip is completed."}</small>`:""})()
+  +(()=>{const D=(S.dec||[]).filter(e=>e.slip===k).map(e=>"Decanted "+fmt(e.kg)+" kg"+(e.worker?" by "+esc(e.worker):"")),X=(S.mix||[]).filter(m=>m.slip===k).map(m=>"Mixed "+esc(m.name)+" ("+fmt(m.total)+" kg)"+(m.worker?" by "+esc(m.worker):""));const a=[...D,...X];return a.length?`<small class="mu" style="display:block;margin-left:32px">${a.join(" · ")}. ${p.doneBy?(p.returned?(pkBk(p)?"Put back on stock with the slip.":p.returned.rj?"Kept off stock (the return was rejected).":"Goes back on stock when the slip\u2019s return is approved."):"Taken off stock when the slip was completed."):"Comes off stock when this slip is completed."}</small>`:""})()
   +(V.pkerr&&V.pkerr.k===k?`<small class="bad" style="display:block;margin:4px 0 0 32px;font-weight:600">${esc(V.pkerr.t)}</small>`:"")+(op&&!l.done&&!q?`<input type="text" autocomplete="off" data-pbn="${k}" placeholder="Batch number heading out (type it, then tick)" value="${esc((V.pbd||{})[k]||"")}" style="margin:6px 0 0 32px;width:calc(100% - 32px)">`:"")+`</div>`}).join("")
  +(V.pkerr&&V.pkerr.id===p.id&&!V.pkerr.k?`<p class="note bad">${esc(V.pkerr.t)}</p>`:"")
  +(op?`<div style="margin-top:12px"><label>Completed by (your name)</label><input list="wl" data-pcn="${p.id}" value="${esc(V.me||"")}" placeholder="Your name"><button data-pdone="${p.id}" style="width:100%;margin-top:8px">Complete picking list</button><p class="note" style="margin-bottom:0">Every product must be ticked first. Completing takes everything on this slip off stock (once) and sends the order to Accounting and Sage.</p></div>`
-  :p.returned?`<div class="wa" style="margin-top:10px;font-size:14px">↩ Returned by ${esc(p.returned.by)} on ${p.returned.d}${p.returned.reason?" · "+esc(p.returned.reason):""}. Stock put back.</div>`
-  :`<div class="ok" style="margin-top:10px;font-size:14px">✓ Completed by ${esc(p.doneBy)} on ${p.doneAt}${p.acc?` · sent to Accounting (${esc(p.acc.no)}) and queued for Sage`:""}</div><div style="margin-top:10px"><label>Return this slip (puts the products back on stock)</label><input list="wl" data-prn="${p.id}" placeholder="Returned by (name)" style="margin-bottom:6px"><input data-prr="${p.id}" placeholder="Reason (optional)" style="margin-bottom:6px"><button class="sec" data-pret="${p.id}" style="width:100%;color:var(--bad)">↩ Return picking slip</button></div>`)
+  :p.returned?`<div class="wa" style="margin-top:10px;font-size:14px">↩ Returned by ${esc(p.returned.by)} on ${p.returned.d}${p.returned.reason?" · "+esc(p.returned.reason):""}. ${pkRetTxt(p)}</div>`
+  :`<div class="ok" style="margin-top:10px;font-size:14px">✓ Completed by ${esc(p.doneBy)} on ${p.doneAt}${p.acc?` · sent to Accounting (${esc(p.acc.no)}) and queued for Sage`:""}</div><div style="margin-top:10px"><label>Return this slip (the products wait in Stock returns for approval, then go back on stock)</label><input list="wl" data-prn="${p.id}" placeholder="Returned by (name)" style="margin-bottom:6px"><input data-prr="${p.id}" placeholder="Reason (optional)" style="margin-bottom:6px"><button class="sec" data-pret="${p.id}" style="width:100%;color:var(--bad)">↩ Return picking slip</button></div>`)
  +`</div>`};
 function picklv(){
  pkRecol();
@@ -1287,8 +1298,8 @@ function moves(it){
  pkEff(S.mix).forEach(x=>{const m=x.e,d=x.d,ts=x.ts,G=x.sg;(m.ings||[]).forEach(g=>{if(g.pid===pid)M.push({d,ts,u:-G*u(g.kg),bn:g.bn})});(m.pigs||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-G*u(p.kg),bn:p.bn})});if(m.co1pid===pid)M.push({d,ts,u:-G*u(m.co1kg||0),bn:m.co1bn});(m.pack||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-G*p.qty,bn:p.bn})})});
  (S.truck||[]).forEach(t=>{if(t.pid===pid)M.push({d:t.d,ts:t.ts,u:+t.units,bn:t.bn,truck:true})});
  (S.waste||[]).forEach(e=>{if(e.pid===pid)M.push({d:e.d,ts:e.ts,u:-u(e.kg),bn:e.bn})});(S.bk||[]).forEach(e=>{if(e.t==="use"&&e.pid===pid)M.push({d:e.d,ts:e.ts,u:-u((+e.sz||0)*(+e.q||0))})});
- (S.returns||[]).forEach(e=>{if(e.back&&e.pid===pid)M.push({d:e.d,ts:e.ts,u:+u(e.kg),bn:e.bn})});
- const lk=pkLinks();(S.pick||[]).forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid!==pid||!l.done||lk.has(p.id+"|"+i))return;M.push({d:l.d,ts:l.ts,u:-u(l.kg),bn:l.bn});if(p.returned)M.push({d:p.returned.d,ts:p.returned.ts,u:+u(l.kg),bn:l.bn})})});
+ (S.returns||[]).forEach(e=>{const b=rtBk(e);if(b&&e.pid===pid)M.push({d:b.d,ts:b.ts,u:+u(e.kg),bn:e.bn})});
+ const lk=pkLinks();(S.pick||[]).forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid!==pid||!l.done||lk.has(p.id+"|"+i))return;M.push({d:l.d,ts:l.ts,u:-u(l.kg),bn:l.bn});const b=pkBk(p);if(b)M.push({d:b.d,ts:b.ts,u:+u(l.kg),bn:l.bn})})});
  return M;
 }
 function bLive(it,b,M){
@@ -1801,8 +1812,8 @@ function stkMoves(it){const k=+it.kg,u=kg=>k>0?+(kg/k).toFixed(3):0,M=[];
  pkEff(S.dec).forEach(x=>{const e=x.e,d=x.d,g=x.sg,r=rt(x);if(e.pid===it.id)M.push({d,t:"Decanting"+r,q:-g*u(e.kg),ref:(e.client||"")+(e.bn?" · batch "+e.bn:"")});(e.pig||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Decanting pigment"+r,q:-g*u(p.kg),ref:(e.client||"")+(p.bn?" · batch "+p.bn:"")})});(e.pack||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Decanting packaging"+r,q:-g*p.qty,ref:p.bn?"batch "+p.bn:""})})});
  pkEff(S.mix).forEach(x=>{const m=x.e,d=x.d,G=x.sg,r=rt(x);(m.ings||[]).forEach(g=>{if(g.pid===it.id)M.push({d,t:"Mixing ingredient"+r,q:-G*u(g.kg),ref:m.name+(g.bn?" · batch "+g.bn:"")})});(m.pigs||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Mixing pigment"+r,q:-G*u(p.kg),ref:m.name+(p.bn?" · batch "+p.bn:"")})});if(m.co1pid===it.id)M.push({d,t:"Mixing CO1"+r,q:-G*u(m.co1kg||0),ref:m.name});(m.pack||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Mixing packaging"+r,q:-G*p.qty,ref:m.name})})});
  (S.waste||[]).forEach(e=>{if(e.pid===it.id)M.push({d:e.d,t:"Waste",q:-u(e.kg),ref:e.worker+(e.bn?" · batch "+e.bn:"")})});
- (S.returns||[]).forEach(e=>{if(e.pid===it.id&&e.back)M.push({d:e.d,t:"Stock return",q:u(e.kg),ref:e.client+(e.bn?" · batch "+e.bn:"")})});
- const lk=pkLinks();(S.pick||[]).forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid===it.id&&l.done&&!lk.has(p.id+"|"+i)){M.push({d:l.d,t:"Picking slip",q:-u(l.kg),ref:p.client+(l.bn?" · batch "+l.bn:"")});if(p.returned)M.push({d:p.returned.d,t:"Picking slip returned",q:u(l.kg),ref:p.client})}})});
+ (S.returns||[]).forEach(e=>{const b=rtBk(e);if(e.pid===it.id&&b)M.push({d:b.d,t:"Stock return"+(e.ap?" (approved by "+esc(e.ap.by)+")":""),q:u(e.kg),ref:e.client+(e.bn?" · batch "+e.bn:"")})});
+ const lk=pkLinks();(S.pick||[]).forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid===it.id&&l.done&&!lk.has(p.id+"|"+i)){M.push({d:l.d,t:"Picking slip",q:-u(l.kg),ref:p.client+(l.bn?" · batch "+l.bn:"")});const b=pkBk(p);if(b)M.push({d:b.d,t:"Picking slip returned"+(p.returned.ap?" (approved by "+esc(p.returned.ap.by)+")":""),q:u(l.kg),ref:p.client})}})});
  (S.truck||[]).forEach(t=>{if(t.pid===it.id)M.push({d:t.d,t:"Truck delivery",q:+t.units,ref:t.bn?"batch "+t.bn:""})});
  return M.sort((a,b)=>a.d<b.d?1:-1)}
 VIEW.stk=()=>{
@@ -2034,9 +2045,25 @@ function expv(){
 const retCtl=()=>{const r=V.rt||(V.rt={mode:"month",date:today()}),m=r.mode;return `<div class="noprint"><div class="grid" style="margin:10px 0"><div><label>Period</label><select id="rrmode">${[["day","Day"],["month","Month"],["year","Year"],["all","All time"]].map(o=>`<option value="${o[0]}" ${m===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></div>${m==="all"?"":`<div><label>${m==="day"?"Date":m==="month"?"Month":"Year"}</label><input id="rrdate" type="${m==="day"?"date":m==="month"?"month":"number"}" value="${m==="day"?r.date:m==="month"?r.date.slice(0,7):r.date.slice(0,4)}"></div>`}</div></div>`};
 const retIn=()=>{const R=dRange(V.rt||(V.rt={mode:"month",date:today()}));return {R,L:(S.returns||[]).filter(e=>e.d>=R.a&&e.d<=R.b).sort((a,b)=>a.d<b.d?-1:1)}};
 function retRank(L){const g={};L.forEach(e=>{const k=String(e.reason).trim().toLowerCase(),x=g[k]||(g[k]={r:String(e.reason).trim(),n:0,kg:0});x.n++;x.kg+=+e.kg||0});return Object.values(g).sort((a,b)=>b.n-a.n||b.kg-a.kg).map(x=>({...x,pct:L.length?x.n/L.length*100:0}))}
+const rtSt=e=>!e.back?"No":e.rj?"Rejected":e.pend&&!e.ap?"Waiting for approval":"Yes";
+/* Waiting for approval: client returns marked "Add back to stock" and returned picking slips.
+   Level 2 and up approve (the full quantity goes on stock on hand on the approval date, under their name) or reject (stays off stock). */
+function retWaitv(pn){
+ const A=rtWait().sort((a,b)=>(a.ts||0)-(b.ts||0)),B=pkWait().sort((a,b)=>(a.returned.ts||0)-(b.returned.ts||0)),lk=pkLinks(),rv=V.rapv||{};
+ let o=`<h2>Waiting for approval (${A.length+B.length})</h2><p class="note">Returned stock waits here until a supervisor (Level 2 or higher) checks it. Approve puts the full quantity back on stock on hand today, under your name. Reject keeps it off stock, and it stays in the reports.</p>`;
+ if(!A.length&&!B.length)return o+`<p class="note">Nothing is waiting for approval.</p>`;
+ const ctl=k=>LV<2?"":`<div style="margin-top:10px"><label>Your name (approved or rejected by)</label><input list="wl" data-rapn="${k}" value="${esc(rv[k]?rv[k].n:(V.me||""))}" placeholder="Your name" style="margin-bottom:6px"><input data-rapw="${k}" value="${esc(rv[k]?rv[k].w:"")}" placeholder="Reason (needed if you reject it)" style="margin-bottom:6px"><div style="display:flex;gap:8px"><button data-rapok="${k}" style="flex:1">✓ Approve, add to stock</button><button class="sec" data-raprj="${k}" style="flex:1;color:var(--bad)">✕ Reject</button></div>${V.raperr&&V.raperr.k===k?`<p class="note bad" style="margin:6px 0 0">${esc(V.raperr.t)}</p>`:""}</div>`;
+ if(A.length)o+=`<h2>Client returns (${A.length})</h2>`+A.map(e=>{const it=S.items.find(i=>i.id===e.pid),u=it&&+it.kg>0?+(e.kg/it.kg).toFixed(2):null;
+  return `<div class="card"><div class="h"><span><b>${esc(pn(e.pid))}</b> · ${fmt(e.kg)} kg${u!==null?" ("+fmt(u)+" unit"+(u===1?"":"s")+")":""}</span><span class="wa">Waiting</span></div><small class="mu" style="display:block;font-size:14px">From ${esc(e.client)} · batch ${esc(e.bn)} · returned ${e.d}${e.exp?" · expires "+e.exp:""}<br>Reason: ${esc(e.reason)}${e.detail?" · "+esc(e.detail):""}<br>Logged by ${esc(e.by)}${e.ts?" ("+tsTxt(e.d,e.ts)+")":""}</small>${it&&!(+it.kg>0)?`<small class="wa" style="display:block">${esc(it.n)} has no kg per unit, so this only shows in stock on hand once kg per unit is set.</small>`:""}${ctl("r:"+e.id)}</div>`}).join("");
+ if(B.length)o+=`<h2>Returned picking slips (${B.length})</h2>`+B.map(p=>{const r=p.returned,ln=p.lines.map((l,i)=>({l,i})).filter(x=>x.l.done);
+  return `<div class="card"><div class="h"><span><b>${esc(p.client)}</b> <small class="mu">slip ${p.d}${p.acc?" · "+esc(p.acc.no):""}</small></span><span class="wa">Waiting</span></div><small class="mu" style="display:block;font-size:14px">Returned by ${esc(r.by)} on ${r.d}${r.ts?" ("+tsTxt(r.d,r.ts)+")":""}${r.reason?" · "+esc(r.reason):""}</small>`
+  +ln.map(x=>`<div style="margin-top:4px;font-size:15px">${esc(pname(x.l.pid))}${x.l.col?" "+esc(x.l.col):""} · ${uTxt(x.l.u,x.l.sz)}${fmt(x.l.kg)} kg${x.l.bn?` <small class="mu">batch ${esc(x.l.bn)}</small>`:""}${lk.has(p.id+"|"+x.i)?` <small class="mu">(decanted or mixed for this slip: those ingredients go back on stock)</small>`:""}</div>`).join("")
+  +ctl("p:"+p.id)+`</div>`}).join("");
+ return o+wl();
+}
 function retv(){
  const tab=V.rtab||"new",pn=id=>{const i=S.items.find(x=>x.id===id);return i?i.n:"(deleted)"};
- let o=`<button class="sec" id="${V.rf==="reports"?"backrep":"back"}">← ${V.rf==="reports"?"Reports":"Home"}</button><h1 style="margin-top:12px">Stock returns</h1>${V.msg?`<div class="card nt">${esc(V.msg)}</div>`:""}<div style="display:flex;gap:6px;margin-bottom:12px">${[["new","New return"],["rep","Report"],["sum","Reasons summary"]].map(t=>`<button class="${tab===t[0]?"":"sec"}" data-rtb="${t[0]}" style="flex:1;padding:10px 4px;font-size:14px">${t[1]}</button>`).join("")}</div>`;
+ let o=`<button class="sec" id="${V.rf==="reports"?"backrep":"back"}">← ${V.rf==="reports"?"Reports":"Home"}</button><h1 style="margin-top:12px">Stock returns</h1>${V.msg?`<div class="card nt">${esc(V.msg)}</div>`:""}<div style="display:flex;gap:6px;margin-bottom:12px">${[["new","New return"],["wait","Waiting"+(()=>{const n=rtWait().length+pkWait().length;return n?" ("+n+")":""})()],["rep","Report"],["sum","Reasons summary"]].map(t=>`<button class="${tab===t[0]?"":"sec"}" data-rtb="${t[0]}" style="flex:1;padding:10px 4px;font-size:14px">${t[1]}</button>`).join("")}</div>`;
  if(tab==="new")return o+`<div class="card"><label>Your name (recorded by)</label><input id="rtby" list="wl" value="${esc(V.me||"")}" style="margin-bottom:10px">${wl()}<label>Client name</label><input id="rtcl" list="cll" style="margin-bottom:10px"><datalist id="cll">${clients().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
  <div class="pkr"><label>Product</label><input class="ls" placeholder="Search product" style="margin-bottom:6px"><select class="lp" id="rtp" style="margin-bottom:10px">${prodOpts()}</select></div>
  <label>Batch number</label><input id="rtbn" type="text" autocomplete="off" placeholder="Type the batch number" style="margin-bottom:10px">
@@ -2044,10 +2071,11 @@ function retv(){
  <label style="margin-top:10px">Reason for return</label><select id="rtre" style="margin-bottom:6px">${RET_REASONS.map(r=>`<option>${esc(r)}</option>`).join("")}<option value="__o">Other (type the reason)</option></select><input id="rtot" placeholder="Type the reason" style="display:none;margin-bottom:6px">
  <label>Details: what happened? (optional)</label><textarea id="rtdet" rows="3" style="${taCss};margin-bottom:10px"></textarea>
  <label>Date of return</label><input id="rtd" type="date" value="${today()}" style="margin-bottom:10px">
- <label style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--tx)"><input type="checkbox" id="rtbk" style="width:22px;height:22px"> Add back to stock on hand (same batch)</label><p class="note">Leave this unticked for products that are damaged, expired or cannot be resold.</p>
+ <label style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--tx)"><input type="checkbox" id="rtbk" style="width:22px;height:22px"> Add back to stock on hand (same batch) once approved</label><p class="note">A ticked return waits under Waiting until a supervisor (Level 2 or higher) approves it. Then it goes back on stock on hand. Leave this unticked for products that are damaged, expired or cannot be resold.</p>
  <button id="saveret" style="width:100%">Record stock return</button><p id="rterr" class="note bad"></p></div>`;
+ if(tab==="wait")return o+retWaitv(pn);
  const {R,L}=retIn(),tk=L.reduce((a,e)=>a+(+e.kg||0),0);
- if(tab==="rep")return o+retCtl()+`<div class="noprint bar"><button id="dlret">Download CSV</button></div><p class="note noprint" id="dlmsg">The CSV opens in Excel. To print or save as a PDF, use Export → PDF in the artifact menu.</p><h1>Stock returns report <small class="mu" style="font-size:13px">${esc(R.label)}</small></h1><div class="card big" style="grid-template-columns:repeat(2,1fr)"><div><b>${L.length}</b><span>RETURNS</span></div><div><b>${fmt(+tk.toFixed(1))}</b><span>KG RETURNED</span></div></div>`+(L.length?`<div class="card" style="overflow-x:auto"><table class="rep"><thead><tr><th>Date / time</th><th>Product</th><th>Batch</th><th>KG</th><th>Client</th><th>Reason</th><th>Expiry</th><th>Recorded by</th><th>Restocked</th><th class="noprint"></th></tr></thead><tbody>${L.map(e=>`<tr><td>${rdt(e.d,e.ts)}</td><td>${esc(pn(e.pid))}</td><td>${esc(e.bn)}</td><td>${fmt(e.kg)}</td><td>${esc(e.client)}</td><td style="white-space:normal;text-align:left">${esc(e.reason)}${e.detail?`<br><small class="mu">${esc(e.detail)}</small>`:""}</td><td>${e.exp||"–"}</td><td>${esc(e.by)}</td><td>${e.back?"Yes":"No"}</td><td class="noprint"><button class="link" data-retdel="${e.id}">✕</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="note">No returns recorded in this period.</p>`);
+ if(tab==="rep")return o+retCtl()+`<div class="noprint bar"><button id="dlret">Download CSV</button></div><p class="note noprint" id="dlmsg">The CSV opens in Excel. To print or save as a PDF, use Export → PDF in the artifact menu.</p><h1>Stock returns report <small class="mu" style="font-size:13px">${esc(R.label)}</small></h1><div class="card big" style="grid-template-columns:repeat(2,1fr)"><div><b>${L.length}</b><span>RETURNS</span></div><div><b>${fmt(+tk.toFixed(1))}</b><span>KG RETURNED</span></div></div>`+(L.length?`<div class="card" style="overflow-x:auto"><table class="rep"><thead><tr><th>Date / time</th><th>Product</th><th>Batch</th><th>KG</th><th>Client</th><th>Reason</th><th>Expiry</th><th>Recorded by</th><th>Restocked</th><th class="noprint"></th></tr></thead><tbody>${L.map(e=>`<tr><td>${rdt(e.d,e.ts)}</td><td>${esc(pn(e.pid))}</td><td>${esc(e.bn)}</td><td>${fmt(e.kg)}</td><td>${esc(e.client)}</td><td style="white-space:normal;text-align:left">${esc(e.reason)}${e.detail?`<br><small class="mu">${esc(e.detail)}</small>`:""}</td><td>${e.exp||"–"}</td><td>${esc(e.by)}</td><td>${rtSt(e)}${e.ap?`<small class="mu" style="display:block">${esc(e.ap.by)} · ${e.ap.d}</small>`:e.rj?`<small class="mu" style="display:block">${esc(e.rj.by)} · ${e.rj.d}${e.rj.why?" · "+esc(e.rj.why):""}</small>`:""}</td><td class="noprint"><button class="link" data-retdel="${e.id}">✕</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="note">No returns recorded in this period.</p>`);
  const K=retRank(L);
  return o+retCtl()+`<div class="noprint bar"><button id="dlretsum">Download CSV</button></div><h1>Reasons for returns <small class="mu" style="font-size:13px">${esc(R.label)}</small></h1>`+(K.length?`<div class="card"><b>Most common reason: ${esc(K[0].r)} (${K[0].pct.toFixed(1)}%)</b><p class="note" style="margin-bottom:0">Based on ${L.length} return${L.length>1?"s":""}.</p></div><div class="card" style="overflow-x:auto"><table class="rep"><thead><tr><th>Rank</th><th>Reason</th><th>Returns</th><th>KG</th><th>Share</th></tr></thead><tbody>${K.map((k,i)=>`<tr><td>${i+1}</td><td style="text-align:left;white-space:normal">${esc(k.r)}<div style="height:8px;background:var(--bd);border-radius:4px;margin-top:4px"><div style="width:${k.pct}%;height:100%;background:var(--bad);border-radius:4px"></div></div></td><td>${k.n}</td><td>${fmt(+k.kg.toFixed(1))}</td><td><b>${k.pct.toFixed(1)}%</b></td></tr>`).join("")}</tbody></table></div>`:`<p class="note">No returns recorded in this period.</p>`);
 }
@@ -2208,6 +2236,7 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
  const cn=t.closest("[data-cn]");if(cn){V.view="client";V.cn=cn.dataset.cn;render();scrollTo(0,0);return}
  const qr=t.closest("[data-qid]");if(qr){V.view="mixqc";V.mid=qr.dataset.qid;V.from="qc";render();scrollTo(0,0);return}
  if(t.closest("[data-goqc]")){V.view="qc";V.msg="";render();scrollTo(0,0);return}
+ if(t.closest("[data-goret]")){V.view="ret";V.rtab="wait";V.msg="";V.rf="";V.rt=V.rt||{mode:"month",date:today()};render();scrollTo(0,0);return}
  const wc=t.closest("[data-wcat]");if(wc){const c=wc.dataset.wcat;V.wopen=V.wopen||{};V.wopen[c]=!V.wopen[c];render();return}
  const wr=t.closest("[data-wid]");if(wr){V.view="wasteform";V.wid=wr.dataset.wid;V.msg="";render();scrollTo(0,0);return}
  const cat=t.closest("[data-cat]");if(cat){if(V.lp){V.lp=false;return}const c=cat.dataset.cat;V.open[c]=!V.open[c];render();return}
@@ -2403,8 +2432,8 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   csvdl("picking-list-"+V.dr.mode+"-"+R.a+".csv",[["Date made out","Time made out","Client","Made out by","Status","Completed by","Completed on","Completed at","Product","KG","Batch","Returned by","Returned on","Returned at","Expiry date","QC checked by"],...rows])}
  else if(t.dataset.pret){const p=(S.pick||[]).find(x=>x.id===t.dataset.pret),nm=((document.querySelector('[data-prn="'+t.dataset.pret+'"]')||{}).value||"").trim(),rs=((document.querySelector('[data-prr="'+t.dataset.pret+'"]')||{}).value||"").trim();
   if(!p)return;if(!nm){V.pkerr={id:p.id,t:"Enter the name of who is returning the slip."};render();return}
-  if(!t.dataset.sure){t.dataset.sure=1;t.textContent="Tap again to return this slip and put the products back on stock";return}
-  p.returned={by:nm,reason:rs,d:today(),ts:Date.now()};V.pkerr=null;if(p.acc){const dc=(S.acc&&S.acc.docs||[]).find(x=>x.id===p.acc.doc);if(dc&&dc.status==="Draft"){dc.status="Cancelled";dc.notes=(dc.notes||"")+" Cancelled because the picking slip was returned."}}save();V.msg="Picking slip for "+p.client+" returned by "+nm+". The products are back on stock.";render()}
+  if(!t.dataset.sure){t.dataset.sure=1;t.textContent="Tap again to return this slip. The products go back on stock once approved";return}
+  p.returned={by:nm,reason:rs,d:today(),ts:Date.now(),pend:true};V.pkerr=null;if(p.acc){const dc=(S.acc&&S.acc.docs||[]).find(x=>x.id===p.acc.doc);if(dc&&dc.status==="Draft"){dc.status="Cancelled";dc.notes=(dc.notes||"")+" Cancelled because the picking slip was returned."}}save();V.msg="Picking slip for "+p.client+" returned by "+nm+". The products are waiting in Stock returns for approval before they go back on stock.";render()}
  else if(id==="accbtn"){V.acc=true;render()}
  else if(id==="acc2btn"){accPin()}
  else if(id==="apincancel"){closeModal()}
@@ -2413,7 +2442,22 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
  else if(id==="retbtn"){V.view="ret";V.rtab="new";V.msg="";V.rf="";V.rt=V.rt||{mode:"month",date:today()};render();scrollTo(0,0)}
  else if(id==="repret"){V.view="ret";V.rtab="rep";V.msg="";V.rf="reports";V.rt=V.rt||{mode:"month",date:today()};render();scrollTo(0,0)}
  else if(id==="repexp"){V.view="expiry";V.rf="reports";render();scrollTo(0,0)}
- else if(t.dataset.rtb){V.rtab=t.dataset.rtb;V.msg="";render()}
+ else if(t.dataset.rtb){V.rtab=t.dataset.rtb;V.msg="";V.raperr=null;render()}
+ else if(t.dataset.rapok||t.dataset.raprj){if(LV<2)return;const k=t.dataset.rapok||t.dataset.raprj,ok=!!t.dataset.rapok,ty=k.slice(0,1),rid=k.slice(2),
+   nm=((document.querySelector('[data-rapn="'+k+'"]')||{}).value||"").trim(),why=((document.querySelector('[data-rapw="'+k+'"]')||{}).value||"").trim(),
+   bad=m=>{(V.rapv=V.rapv||{})[k]={n:nm,w:why};V.raperr={k,t:m};V.msg="";render()},gone=()=>{V.raperr=null;V.msg="That return was already approved or rejected on another phone.";render()};
+  if(!nm)return bad("Enter your name.");
+  if(!ok&&!why)return bad("Enter the reason for rejecting it.");
+  const st={by:nm,d:today(),ts:Date.now()};
+  if(ty==="r"){const e=(S.returns||[]).find(x=>x.id===rid);if(!e||!e.pend||e.ap||e.rj)return gone();
+   const it=S.items.find(i=>i.id===e.pid);
+   if(ok&&it&&(it.bt||[]).length){const b=bFind(it,e.bn);if(!b)return bad("Batch "+e.bn+" is not on stock for "+it.n+". Receive or count that batch first, or reject the return.");if(b.done)return bad("Batch "+b.n+" is finished. Count that batch again first, or reject the return.")}
+   if(ok)e.ap=st;else e.rj=Object.assign(st,{why});
+   V.msg=ok?"Approved by "+nm+": "+fmt(e.kg)+" kg of "+(it?it.n:"the product")+" (batch "+e.bn+") is back on stock on hand.":"Rejected by "+nm+": "+fmt(e.kg)+" kg of "+(it?it.n:"the product")+" stays off stock. It is still in the returns report."}
+  else{const p=(S.pick||[]).find(x=>x.id===rid);if(!p||!p.returned||!p.returned.pend||p.returned.ap||p.returned.rj)return gone();
+   if(ok)p.returned.ap=st;else p.returned.rj=Object.assign(st,{why});
+   V.msg=ok?"Approved by "+nm+": the products on the picking slip for "+p.client+" are back on stock on hand.":"Rejected by "+nm+": the products on the picking slip for "+p.client+" stay off stock."}
+  if(V.rapv)delete V.rapv[k];V.raperr=null;save();render();scrollTo(0,0)}
  else if(t.dataset.retdel){S.returns=(S.returns||[]).filter(x=>x.id!==t.dataset.retdel);save();V.msg="Return removed. Any stock that was added back has been taken off again.";render()}
  else if(id==="saveret"){const err=$("rterr"),pid=$("rtp").value,it=S.items.find(i=>i.id===pid),by=$("rtby").value.trim(),cl=$("rtcl").value.trim(),bn=$("rtbn").value.trim(),kg=num($("rtkg").value),ex=$("rtex").value,d=$("rtd").value,rs=$("rtre").value,reason=rs==="__o"?$("rtot").value.trim():rs,det=$("rtdet").value.trim(),back=$("rtbk").checked;
   if(!by){err.textContent="Enter your name.";return}
@@ -2425,9 +2469,9 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   if(!reason){err.textContent="Enter the reason for the return.";return}
   if(!d){err.textContent="Enter the date of the return.";return}
   if(back&&(it.bt||[]).length){const b=bFind(it,bn);if(!b){err.textContent="Batch "+bn+" is not on stock for "+it.n+". Check the number, or untick Add back to stock.";return}if(b.done){err.textContent="Batch "+b.n+" is finished. Untick Add back to stock, or count that batch again first.";return}}
-  (S.returns=S.returns||[]).push({id:Math.random().toString(36).slice(2,9),d,ts:Date.now(),by,client:cl,pid,bn,kg:+kg.toFixed(3),reason,detail:det,exp:ex,back});save();
-  V.msg="Return recorded: "+fmt(kg)+" kg of "+it.n+" (batch "+bn+") from "+cl+" for "+reason+". "+(back?"The stock has been added back on hand.":"It was not added back to stock.");render();scrollTo(0,0)}
- else if(id==="dlret"){const{R,L}=retIn(),pn=id=>{const i=S.items.find(x=>x.id===id);return i?i.n:""};csvdl("stock-returns-"+(V.rt.mode==="all"?"all":R.a)+".csv",[["Date","Time","Product","Batch","KG","Client","Reason","Details","Expiry date","Recorded by","Added back to stock"],...L.map(e=>[e.d,tsTxt(e.d,e.ts),pn(e.pid),e.bn,e.kg,e.client,e.reason,e.detail||"",e.exp||"",e.by,e.back?"Yes":"No"])])}
+  (S.returns=S.returns||[]).push({id:Math.random().toString(36).slice(2,9),d,ts:Date.now(),by,client:cl,pid,bn,kg:+kg.toFixed(3),reason,detail:det,exp:ex,back,...(back?{pend:true}:{})});save();
+  V.msg="Return recorded: "+fmt(kg)+" kg of "+it.n+" (batch "+bn+") from "+cl+" for "+reason+". "+(back?"It is waiting under Waiting for approval before it goes back on stock on hand.":"It was not added back to stock.");render();scrollTo(0,0)}
+ else if(id==="dlret"){const{R,L}=retIn(),pn=id=>{const i=S.items.find(x=>x.id===id);return i?i.n:""};csvdl("stock-returns-"+(V.rt.mode==="all"?"all":R.a)+".csv",[["Date","Time","Product","Batch","KG","Client","Reason","Details","Expiry date","Recorded by","Added back to stock","Approved or rejected by","Approved or rejected on","Reject reason"],...L.map(e=>{const x=e.ap||e.rj;return [e.d,tsTxt(e.d,e.ts),pn(e.pid),e.bn,e.kg,e.client,e.reason,e.detail||"",e.exp||"",e.by,rtSt(e),x?x.by:"",x?x.d:"",e.rj&&e.rj.why||""]})])}
  else if(id==="dlretsum"){const{R,L}=retIn();csvdl("return-reasons-"+(V.rt.mode==="all"?"all":R.a)+".csv",[["Rank","Reason","Returns","KG","Share %"],...retRank(L).map((k,i)=>[i+1,k.r,k.n,+k.kg.toFixed(2),+k.pct.toFixed(1)])])}
  else if(id==="dlexp"){const{rows}=expiryRows();csvdl("expiry-report-"+today()+".csv",[["Product","Batch","Expiry date","Days left","On hand (units)","KG"],...rows.map(r=>[r.it.n,r.bn,r.exp,r.days,+r.qty.toFixed(2),+r.it.kg>0?+(r.qty*r.it.kg).toFixed(1):""])])}
  else if(id==="backpqc"){V.view="qc";render()}
@@ -3509,6 +3553,7 @@ var Motion=(()=>{var G=Object.defineProperty;var Oe=Object.getOwnPropertyDescrip
   low:{n:"Order sheet",v:"orders",g:()=>alerts()},
   drop:{n:"Order sheet",v:"orders",g:()=>dropAlert()},
   qc:{n:"QC",v:"qc",g:()=>qcAlert()},
+  ret:{n:"Stock returns",v:"ret",g:()=>retAlert()},
   truck:{n:"Truck stop",v:"trkload",g:()=>truckAlert()},
   exp:{n:"Expiry report",v:"expiry",g:()=>expAlert()},
   veh:{n:"Vehicles",v:"veh",g:()=>typeof window.vehAlert==="function"?window.vehAlert():""},
@@ -3522,6 +3567,7 @@ var Motion=(()=>{var G=Object.defineProperty;var Oe=Object.getOwnPropertyDescrip
  function kind(el){
   if(!el||!el.classList||!el.classList.contains("nt"))return null;
   if(el.matches("[data-goqc]"))return "qc";
+  if(el.matches("[data-goret]"))return "ret";
   if(el.matches("[data-gotr]"))return "truck";
   if(el.matches("[data-goexp]"))return "exp";
   if(el.id==="ntcard")return "notice";
