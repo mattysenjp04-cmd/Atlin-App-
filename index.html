@@ -316,7 +316,11 @@ function repairDefaults(){S.items=S.items||[];S.cats=S.cats||[];const del=new Se
  return ch}
 /* Product photos can be big: if this device's storage is full, keep everything except the photos here (they stay in shared storage). */
 const lsPut=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){try{localStorage.setItem(KEY,JSON.stringify(S,(k,v)=>k==="pimg"?undefined:v))}catch(e2){}}};
-const save=()=>{lsPut();if(syncPush)syncPush()};
+/* Speed: save() lets the screen update first and shares the change straight after; the copy kept on this device
+   is written at most every 2.5 seconds, and at once when the app is closed or hidden. */
+let lsT=null;const lsLater=()=>{if(!lsT)lsT=setTimeout(()=>{lsT=null;lsPut()},2500)};
+{const fl=()=>{if(lsT){clearTimeout(lsT);lsT=null;lsPut()}};addEventListener("pagehide",fl);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")fl()})}
+const save=()=>{lsLater();if(!window.__saveWait)window.__saveWait=setTimeout(()=>{window.__saveWait=null;if(syncPush)syncPush()},0)};
 (function(){S.seeded=S.seeded||[];if(S.seeded.includes("akperox"))return;S.seeded.push("akperox");
  if(S.items.some(i=>/akperox/i.test(i.n))){save();return}
  if(!S.cats.includes("Catalyst"))S.cats.push("Catalyst");
@@ -359,7 +363,17 @@ const tsTxt=(d,ts)=>!ts?"":tsDay(ts)===d?tsHM(ts):"saved "+tsDay(ts)+" "+tsHM(ts
 const rdt=(d,ts)=>(d||"")+(ts?`<small class="mu" style="display:block">${tsTxt(d,ts)}</small>`:"");
 const dd=(a,b)=>Math.max(1,Math.round((new Date(b)-new Date(a))/864e5));
 const fmt=n=>Number.isInteger(n)?n:n.toFixed(1);
-var STC=null;
+var STC=null,IXC=null;
+/* Speed: one pass groups every stock movement by product, so each product only looks at its own records.
+   Kept only while one screen is being drawn (render / accRender), so it never goes out of date. */
+function ixBuild(){const m=new Map(),g=(pid,k,x)=>{if(pid==null||pid==="")return;let e=m.get(pid);if(!e)m.set(pid,e={dec:[],mix:[],truck:[],waste:[],bk:[],returns:[],pick:[]});const a=e[k];if(a[a.length-1]!==x)a.push(x)};
+ pkEff(S.dec).forEach(x=>{const e=x.e;g(e.pid,"dec",x);(e.pig||[]).forEach(p=>g(p.pid,"dec",x));(e.pack||[]).forEach(p=>g(p.pid,"dec",x))});
+ pkEff(S.mix).forEach(x=>{const e=x.e;(e.ings||[]).forEach(p=>g(p.pid,"mix",x));(e.pigs||[]).forEach(p=>g(p.pid,"mix",x));g(e.co1pid,"mix",x);(e.pack||[]).forEach(p=>g(p.pid,"mix",x))});
+ ["truck","waste","bk","returns"].forEach(k=>(S[k]||[]).forEach(e=>g(e.pid,k,e)));
+ (S.pick||[]).forEach(p=>(p.lines||[]).forEach(l=>g(l.pid,"pick",p)));
+ return {m,lk:pkLinks(),z:{dec:[],mix:[],truck:[],waste:[],bk:[],returns:[],pick:[]}}}
+function ixAll(){if(IXC)return IXC;const x=ixBuild();if(STC)IXC=x;return x}
+const ixp=pid=>{const a=ixAll();return a.m.get(pid)||a.z},IXL=()=>ixAll().lk;
 const stCopy=c=>Object.assign({},c,{h:c.h.slice()});
 function stat(it){if(STC){const c=STC.get(it);if(c)return stCopy(c);const r=stat0(it);STC.set(it,r);return stCopy(r)}return stat0(it)}
 function stat0(it){
@@ -420,7 +434,7 @@ function detail(){
  ${bCard(it)}
  <h2>History</h2><div class="card">`;
  if(!s.h.length)o+=`<span class="mu">No counts yet</span>`;
- [...s.h].reverse().forEach(x=>{o+=`<div class="h"><span>${x.d}</span><span>${x.q} on hand${x.r?" · +"+x.r+" delivered":""}</span><button class="link" data-delc="${x.d}|${x.q}">✕</button></div>`});
+ [...s.h].reverse().forEach(x=>{o+=`<div class="h"><span>${x.d}</span><span>${x.q} on hand${x.r?" · +"+x.r+" delivered":""}</span><button class="link" data-delc="${x.d}|${x.q}" aria-label="Delete this count" title="Delete this count" style="color:var(--bad)">✕</button></div>`});
  o+=`</div><h2>Item</h2><div class="card"><div class="grid"><div><label>Name</label><input id="rn" value="${esc(it.n)}"></div>
  <div><label>Category</label><select id="rc">${S.cats.map(c=>`<option ${c===it.c?"selected":""}>${esc(c)}</option>`).join("")}</select></div></div>
  <button class="link" id="delitem" style="margin-top:8px">Delete this item</button></div>`;
@@ -546,12 +560,12 @@ const pkOpenLines=()=>(S.pick||[]).filter(p=>!p.doneBy&&!p.returned).flatMap(p=>
 const pkLinkOpts=()=>{const L=pkOpenLines();return `<option value="">Not for a picking slip (comes off stock now)</option>`+L.map(x=>`<option value="${x.k}" data-cl="${esc(x.p.client)}">${esc(x.p.client)} · ${esc(pname(x.l.pid))}${x.l.col?" "+esc(x.l.col):""} · ${fmt(x.l.kg)} kg · slip ${x.p.d}</option>`).join("")};
 const pkLinkSel=id=>`<label>For picking slip</label><select id="${id}" style="margin-bottom:4px">${pkLinkOpts()}</select><p class="note" style="margin-top:0">Choose the slip line this is for. It then comes off stock once, when that picking slip is completed.</p>`;
 function decSince(it,last){
- const af=e=>e.d>last.d||(e.d===last.d&&last.ts&&e.ts>last.ts);
- let t=0;pkEff(S.dec).forEach(x=>{if(!af(x))return;const e=x.e;if(e.pid===it.id)t+=x.sg*e.kg;(e.pig||[]).forEach(p=>{if(p.pid===it.id)t+=x.sg*p.kg})});
- pkEff(S.mix).forEach(x=>{if(!af(x))return;const m=x.e;m.ings.forEach(g=>{if(g.pid===it.id)t+=x.sg*g.kg});(m.pigs||[]).forEach(p=>{if(p.pid===it.id)t+=x.sg*p.kg});if(m.co1pid===it.id)t+=x.sg*(m.co1kg||0)});
- (S.waste||[]).forEach(e=>{if(e.pid===it.id&&af(e))t+=e.kg});(S.bk||[]).forEach(e=>{if(e.t==="use"&&e.pid===it.id&&af(e))t+=(+e.sz||0)*(+e.q||0)});
- (S.returns||[]).forEach(e=>{if(e.back&&e.pid===it.id&&af(e))t-=e.kg});
- const lk=pkLinks();(S.pick||[]).forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid!==it.id||!l.done||lk.has(p.id+"|"+i))return;if(af({d:l.d,ts:l.ts}))t+=l.kg;if(p.returned&&af({d:p.returned.d,ts:p.returned.ts}))t-=l.kg})});
+ const af=e=>e.d>last.d||(e.d===last.d&&last.ts&&e.ts>last.ts),X=ixp(it.id);
+ let t=0;X.dec.forEach(x=>{if(!af(x))return;const e=x.e;if(e.pid===it.id)t+=x.sg*e.kg;(e.pig||[]).forEach(p=>{if(p.pid===it.id)t+=x.sg*p.kg})});
+ X.mix.forEach(x=>{if(!af(x))return;const m=x.e;m.ings.forEach(g=>{if(g.pid===it.id)t+=x.sg*g.kg});(m.pigs||[]).forEach(p=>{if(p.pid===it.id)t+=x.sg*p.kg});if(m.co1pid===it.id)t+=x.sg*(m.co1kg||0)});
+ X.waste.forEach(e=>{if(e.pid===it.id&&af(e))t+=e.kg});X.bk.forEach(e=>{if(e.t==="use"&&e.pid===it.id&&af(e))t+=(+e.sz||0)*(+e.q||0)});
+ X.returns.forEach(e=>{if(e.back&&e.pid===it.id&&af(e))t-=e.kg});
+ const lk=IXL();X.pick.forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid!==it.id||!l.done||lk.has(p.id+"|"+i))return;if(af({d:l.d,ts:l.ts}))t+=l.kg;if(p.returned&&af({d:p.returned.d,ts:p.returned.ts}))t-=l.kg})});
  return t;
 }
 const SZ=[1,2,5,10,25];
@@ -988,8 +1002,8 @@ function dropAlert(){
  const D=drops();if(!D.length)return "";
  return `<div class="card nt"><div class="ntt" style="margin-bottom:6px">Order notification: dropped below 50% of previous count (${D.length})</div>`+D.map(x=>`<div class="h" data-id="${x.it.id}" style="cursor:pointer"><span>${esc(x.it.n)}<small class="mu" style="display:block">${esc(x.it.c)} · was ${fmt(x.ref)}, now ${fmt(x.s.on)} (${Math.round(x.s.on/x.ref*100)}%)</small></span><span class="bad" style="text-align:right"><b>Order ${x.ord}</b>${+x.it.kg>0?`<small style="display:block">${fmt(x.ord*x.it.kg)} kg</small>`:""}</span></div>`).join("")+`</div>`;
 }
-function recvSince(it,l){return (S.truck||[]).filter(t=>t.pid===it.id&&(t.d>l.d||(t.d===l.d&&l.ts&&t.ts>l.ts))).reduce((a,t)=>a+t.units,0)}
-function recv(it,a,b){return (S.truck||[]).filter(t=>t.pid===it.id&&(t.d>a.d||(t.d===a.d&&a.ts&&t.ts>a.ts))&&!(t.d>b.d||(t.d===b.d&&b.ts&&t.ts>b.ts))).reduce((x,t)=>x+t.units,0)}
+function recvSince(it,l){return ixp(it.id).truck.filter(t=>t.pid===it.id&&(t.d>l.d||(t.d===l.d&&l.ts&&t.ts>l.ts))).reduce((a,t)=>a+t.units,0)}
+function recv(it,a,b){return ixp(it.id).truck.filter(t=>t.pid===it.id&&(t.d>a.d||(t.d===a.d&&a.ts&&t.ts>a.ts))&&!(t.d>b.d||(t.d===b.d&&b.ts&&t.ts>b.ts))).reduce((x,t)=>x+t.units,0)}
 function thint(){const it=S.items.find(i=>i.id===$("tp").value),h=$("thint");if(!h)return;{const b=$("tpi");if(b&&(b.dataset.pid||"")!==(it?it.id:"")){b.dataset.pid=it?it.id:"";b.innerHTML=it?piCard(it,true):""}}h.textContent=!it?"":+it.kg>0?"KG per unit: "+it.kg+". Units and KG fill in automatically.":"KG per unit is not set. Enter both units and KG and it will be saved for this product."}
 function truckv(){
  const T=[...(S.truck||[])].reverse().slice(0,30);
@@ -1025,7 +1039,7 @@ function corders(M){
  const L=(S.orders||[]).filter(o=>o.placed.startsWith(M)&&cfilter(o)).sort((a,b)=>a.placed<b.placed?-1:1);
  return `<h2>Client orders · ${ml(M)}${V.cq?" · "+esc(V.cq):""}</h2>${csearch()}`+(L.length?`<div class="card" style="overflow-x:auto"><table class="rep"><thead><tr><th>Placed</th><th>Needed</th><th>Client</th><th>Product</th><th>KG</th><th>Rep</th><th>Status</th></tr></thead><tbody>${L.map(o=>`<tr><td>${o.placed}</td><td>${o.need}</td><td>${esc(o.client)}</td><td>${esc(pname(o.pid))}</td><td>${fmt(o.kg)}</td><td>${esc(o.rep)}</td><td>${o.done?"Done":"Open"}</td></tr>`).join("")}</tbody></table><p class="note">${L.length} order${L.length>1?"s":""} · ${fmt(L.reduce((a,o)=>a+o.kg,0))} kg</p></div>`:`<p class="note">No client orders for this month${V.cq?" and client":""}.</p>`);
 }
-function pkSince(it,l){const af=e=>e.d>l.d||(e.d===l.d&&l.ts&&e.ts>l.ts);let t=0;[...pkEff(S.dec),...pkEff(S.mix)].forEach(x=>{if(af(x))(x.e.pack||[]).forEach(p=>{if(p.pid===it.id)t+=x.sg*p.qty})});return t}
+function pkSince(it,l){const af=e=>e.d>l.d||(e.d===l.d&&l.ts&&e.ts>l.ts);const X=ixp(it.id);let t=0;[...X.dec,...X.mix].forEach(x=>{if(af(x))(x.e.pack||[]).forEach(p=>{if(p.pid===it.id)t+=x.sg*p.qty})});return t}
 const pkgRow=()=>`<div class="pkr pg" style="margin-bottom:10px"><input class="ls" placeholder="Search bucket / bottle" style="margin-bottom:6px"><div class="grid" style="grid-template-columns:2fr 1fr"><div><select class="lp">${prodOpts()}</select></div><div><input class="lk" type="text" inputmode="decimal" placeholder="Qty used"></div></div><div class="bw"></div></div>`;
 const collectPk=sel=>[...document.querySelectorAll(sel+" .pg")].map(r=>({pid:r.querySelector(".lp").value,qty:num(r.querySelector(".lk").value),bn:""})).filter(p=>p.pid&&p.qty>0);
 const packMsg=a=>a&&a.length?" Packaging used: "+a.map(p=>fmt(p.qty)+" × "+pname(p.pid)).join(", ")+".":"";
@@ -1282,13 +1296,13 @@ function qcrepv(){
  return o;
 }
 function moves(it){
- const M=[],k=+it.kg,pid=it.id,u=kg=>k>0?kg/k:0;
- pkEff(S.dec).forEach(x=>{const e=x.e,d=x.d,ts=x.ts,g=x.sg;if(e.pid===pid)M.push({d,ts,u:-g*u(e.kg),bn:e.bn});(e.pig||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-g*u(p.kg),bn:p.bn})});(e.pack||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-g*p.qty,bn:p.bn})})});
- pkEff(S.mix).forEach(x=>{const m=x.e,d=x.d,ts=x.ts,G=x.sg;(m.ings||[]).forEach(g=>{if(g.pid===pid)M.push({d,ts,u:-G*u(g.kg),bn:g.bn})});(m.pigs||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-G*u(p.kg),bn:p.bn})});if(m.co1pid===pid)M.push({d,ts,u:-G*u(m.co1kg||0),bn:m.co1bn});(m.pack||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-G*p.qty,bn:p.bn})})});
- (S.truck||[]).forEach(t=>{if(t.pid===pid)M.push({d:t.d,ts:t.ts,u:+t.units,bn:t.bn,truck:true})});
- (S.waste||[]).forEach(e=>{if(e.pid===pid)M.push({d:e.d,ts:e.ts,u:-u(e.kg),bn:e.bn})});(S.bk||[]).forEach(e=>{if(e.t==="use"&&e.pid===pid)M.push({d:e.d,ts:e.ts,u:-u((+e.sz||0)*(+e.q||0))})});
- (S.returns||[]).forEach(e=>{if(e.back&&e.pid===pid)M.push({d:e.d,ts:e.ts,u:+u(e.kg),bn:e.bn})});
- const lk=pkLinks();(S.pick||[]).forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid!==pid||!l.done||lk.has(p.id+"|"+i))return;M.push({d:l.d,ts:l.ts,u:-u(l.kg),bn:l.bn});if(p.returned)M.push({d:p.returned.d,ts:p.returned.ts,u:+u(l.kg),bn:l.bn})})});
+ const M=[],k=+it.kg,pid=it.id,X=ixp(pid),u=kg=>k>0?kg/k:0;
+ X.dec.forEach(x=>{const e=x.e,d=x.d,ts=x.ts,g=x.sg;if(e.pid===pid)M.push({d,ts,u:-g*u(e.kg),bn:e.bn});(e.pig||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-g*u(p.kg),bn:p.bn})});(e.pack||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-g*p.qty,bn:p.bn})})});
+ X.mix.forEach(x=>{const m=x.e,d=x.d,ts=x.ts,G=x.sg;(m.ings||[]).forEach(g=>{if(g.pid===pid)M.push({d,ts,u:-G*u(g.kg),bn:g.bn})});(m.pigs||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-G*u(p.kg),bn:p.bn})});if(m.co1pid===pid)M.push({d,ts,u:-G*u(m.co1kg||0),bn:m.co1bn});(m.pack||[]).forEach(p=>{if(p.pid===pid)M.push({d,ts,u:-G*p.qty,bn:p.bn})})});
+ X.truck.forEach(t=>{if(t.pid===pid)M.push({d:t.d,ts:t.ts,u:+t.units,bn:t.bn,truck:true})});
+ X.waste.forEach(e=>{if(e.pid===pid)M.push({d:e.d,ts:e.ts,u:-u(e.kg),bn:e.bn})});X.bk.forEach(e=>{if(e.t==="use"&&e.pid===pid)M.push({d:e.d,ts:e.ts,u:-u((+e.sz||0)*(+e.q||0))})});
+ X.returns.forEach(e=>{if(e.back&&e.pid===pid)M.push({d:e.d,ts:e.ts,u:+u(e.kg),bn:e.bn})});
+ const lk=IXL();X.pick.forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid!==pid||!l.done||lk.has(p.id+"|"+i))return;M.push({d:l.d,ts:l.ts,u:-u(l.kg),bn:l.bn});if(p.returned)M.push({d:p.returned.d,ts:p.returned.ts,u:+u(l.kg),bn:l.bn})})});
  return M;
 }
 function bLive(it,b,M){
@@ -1669,7 +1683,8 @@ const openM=(title,fields,vals,save,o={})=>{A.m={title,fields,vals:vals||{},save
 const confirmM=(text,fn,ok="Confirm")=>openM("Please confirm",[],{},()=>{fn()},{note:text,ok});
 function modal(){const m=A.m;return `<div class="mod ${m.wide?"wd":""}" data-ax="mclose-bg"><div class="card"><h2>${E(m.title)}</h2>${m.note?`<p>${E(m.note)}</p>`:""}<div class="fm">${m.fields.map(f=>fld(f,m.vals[f.k])).join("")}</div>${m.err?`<div class="err">${E(m.err)}</div>`:""}<div class="bar" style="margin:16px 0 0">${bt(m.ok||"Save","msave","","","check")}${m.file?bt("Download attached file","mfile","","s","dl"):""}${bt("Cancel","mclose","","s")}</div></div></div>`}
 function collect(){const v={};document.querySelectorAll("#accx [data-af]").forEach(e=>{const k=e.dataset.af;v[k]=e.type==="checkbox"?e.checked:e.type==="number"?(e.value===""?"":+e.value):e.value});return v}
-function accRender(){
+function accRender(){const own=!STC;if(own)STC=new Map();try{return accRender0()}finally{if(own){STC=null;IXC=null}}}
+function accRender0(){
  const ax=document.getElementById("accx");if(!ax)return;if(window.__syncSeen)window.__syncSeen();const f=document.activeElement,fk=f&&f.id&&ax.contains(f)&&(f.id.startsWith("axq-")||f.id.startsWith("axe-"))?f.id:null,sc=ax.querySelector(".ct"),st=sc?sc.scrollTop:0;
  let body;try{body=VIEW[A.v]()}catch(e){body=`<div class="card"><h2>Something went wrong</h2><p class="err">${E(e.message)}</p>${bt("Back to dashboard","go","dash")}</div>`}
  ax.innerHTML=`<div class="ax ${A.col?"col":""} ${A.dr?"dr":""}"><aside class="sb"><div class="brand"><span class="logo">A</span><span class="lb">Atlin Accounting</span></div><nav>${NAV.map(n=>`<button class="ni ${A.v===n[0]?"on":""}" data-ax="go" data-ai="${n[0]}" title="${n[2]}">${ic(n[1],20)}<span class="lb">${n[2]}</span></button>`).join("")}</nav><div class="sbf"><button class="ni" data-ax="ops" title="Operations app">${ic("back",20)}<span class="lb">Operations app</span></button><button class="ni" id="logout" title="Log out">${ic("out",20)}<span class="lb">Log out</span></button><button class="ni" data-ax="col" title="Collapse menu">${ic(A.col?"chr":"chl",20)}<span class="lb">Collapse menu</span></button></div></aside><div class="scrim" data-ax="drawer"></div><div class="mn"><header class="tb"><button class="bt s ham" data-ax="drawer" aria-label="Menu">${ic("menu",18)}</button><h1>${NAV.find(n=>n[0]===A.v)[2]}</h1><span class="sp"></span><span class="note">Level 3 · Accounting · ${today()}</span></header><main class="ct">${A.msg?`<div class="msg">${E(A.msg)}<span class="sp"></span><button class="bt s" data-ax="msgx">Dismiss</button></div>`:""}${body}</main></div>${A.m?modal():""}</div>`;
@@ -1794,16 +1809,16 @@ VIEW.exp=()=>{
  return tabs+`<div class="bar">${bt("Capture expense","eadd","","","plus")}</div>`+tbl("exp",[{h:"Date",s:e=>e.date},{h:"Supplier",s:e=>suppName(e.supp)},{h:"Category",s:e=>e.cat},{h:"Description",s:e=>(e.desc||"")+(e.ref?" "+e.ref:""),f:e=>E(e.desc||e.ref||"")+(e.doc?` <span class="badge">Document</span>`:"")},{h:"Total",a:"r",s:e=>+e.total,f:e=>Rf(e.total)},{h:"VAT input",a:"r",s:e=>e.claim?+e.vat:0,f:e=>e.claim?Rf(e.vat):"–"},{h:"Status",s:e=>expSt(e),f:e=>bdg(expSt(e))}],[...a.exp].sort((x,y)=>x.date<y.date?1:-1),{row:["eedit",e=>e.id],filters:[{k:"cat",l:"All categories",opts:a.cfg.cats,fn:e=>e.cat},{k:"st",l:"All statuses",opts:["Paid","Unpaid","Overdue"],fn:e=>expSt(e)}],foot:R=>`<tr><td colspan="4">Total</td><td class="r">${Rf(R.reduce((s,e)=>s+ +e.total,0))}</td><td class="r">${Rf(R.reduce((s,e)=>s+(e.claim?+e.vat:0),0))}</td><td></td></tr>`});
 };
 /* ---------- inventory ---------- */
-function stkRows(){const a=AC();return [...S.items.map(it=>{const m=a.items[it.id]||{},s=stat(it);return {k:"s",id:it.id,name:it.n,cat:it.c,type:"Product",sku:m.sku||"",cost:+m.cost||0,price:+m.price||0,qty:s.on??0,low:crit(s)||drops().some(d=>d.it.id===it.id),it}}),...a.xitems.map(x=>({k:"x",id:x.id,name:x.name,cat:x.type,type:x.type,sku:x.sku||"",cost:+x.cost||0,price:+x.price||0,qty:x.type==="Product"?+x.qty||0:null,low:x.type==="Product"&&+x.min>0&&(+x.qty||0)<=+x.min,x}))]}
-function stkMoves(it){const k=+it.kg,u=kg=>k>0?+(kg/k).toFixed(3):0,M=[];
+function stkRows(){const a=AC(),DR=new Set(drops().map(d=>d.it.id));return [...S.items.map(it=>{const m=a.items[it.id]||{},s=stat(it);return {k:"s",id:it.id,name:it.n,cat:it.c,type:"Product",sku:m.sku||"",cost:+m.cost||0,price:+m.price||0,qty:s.on??0,low:crit(s)||DR.has(it.id),it}}),...a.xitems.map(x=>({k:"x",id:x.id,name:x.name,cat:x.type,type:x.type,sku:x.sku||"",cost:+x.cost||0,price:+x.price||0,qty:x.type==="Product"?+x.qty||0:null,low:x.type==="Product"&&+x.min>0&&(+x.qty||0)<=+x.min,x}))]}
+function stkMoves(it){const X=ixp(it.id),k=+it.kg,u=kg=>k>0?+(kg/k).toFixed(3):0,M=[];
  it.h.forEach(h=>M.push({d:h.d,t:"Stock count",q:"Count "+h.q,ref:""}));
  const rt=x=>x.sg<0?" (picking slip returned)":x.e.slip?" (picking slip)":"";
- pkEff(S.dec).forEach(x=>{const e=x.e,d=x.d,g=x.sg,r=rt(x);if(e.pid===it.id)M.push({d,t:"Decanting"+r,q:-g*u(e.kg),ref:(e.client||"")+(e.bn?" · batch "+e.bn:"")});(e.pig||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Decanting pigment"+r,q:-g*u(p.kg),ref:(e.client||"")+(p.bn?" · batch "+p.bn:"")})});(e.pack||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Decanting packaging"+r,q:-g*p.qty,ref:p.bn?"batch "+p.bn:""})})});
- pkEff(S.mix).forEach(x=>{const m=x.e,d=x.d,G=x.sg,r=rt(x);(m.ings||[]).forEach(g=>{if(g.pid===it.id)M.push({d,t:"Mixing ingredient"+r,q:-G*u(g.kg),ref:m.name+(g.bn?" · batch "+g.bn:"")})});(m.pigs||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Mixing pigment"+r,q:-G*u(p.kg),ref:m.name+(p.bn?" · batch "+p.bn:"")})});if(m.co1pid===it.id)M.push({d,t:"Mixing CO1"+r,q:-G*u(m.co1kg||0),ref:m.name});(m.pack||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Mixing packaging"+r,q:-G*p.qty,ref:m.name})})});
- (S.waste||[]).forEach(e=>{if(e.pid===it.id)M.push({d:e.d,t:"Waste",q:-u(e.kg),ref:e.worker+(e.bn?" · batch "+e.bn:"")})});
- (S.returns||[]).forEach(e=>{if(e.pid===it.id&&e.back)M.push({d:e.d,t:"Stock return",q:u(e.kg),ref:e.client+(e.bn?" · batch "+e.bn:"")})});
- const lk=pkLinks();(S.pick||[]).forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid===it.id&&l.done&&!lk.has(p.id+"|"+i)){M.push({d:l.d,t:"Picking slip",q:-u(l.kg),ref:p.client+(l.bn?" · batch "+l.bn:"")});if(p.returned)M.push({d:p.returned.d,t:"Picking slip returned",q:u(l.kg),ref:p.client})}})});
- (S.truck||[]).forEach(t=>{if(t.pid===it.id)M.push({d:t.d,t:"Truck delivery",q:+t.units,ref:t.bn?"batch "+t.bn:""})});
+ X.dec.forEach(x=>{const e=x.e,d=x.d,g=x.sg,r=rt(x);if(e.pid===it.id)M.push({d,t:"Decanting"+r,q:-g*u(e.kg),ref:(e.client||"")+(e.bn?" · batch "+e.bn:"")});(e.pig||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Decanting pigment"+r,q:-g*u(p.kg),ref:(e.client||"")+(p.bn?" · batch "+p.bn:"")})});(e.pack||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Decanting packaging"+r,q:-g*p.qty,ref:p.bn?"batch "+p.bn:""})})});
+ X.mix.forEach(x=>{const m=x.e,d=x.d,G=x.sg,r=rt(x);(m.ings||[]).forEach(g=>{if(g.pid===it.id)M.push({d,t:"Mixing ingredient"+r,q:-G*u(g.kg),ref:m.name+(g.bn?" · batch "+g.bn:"")})});(m.pigs||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Mixing pigment"+r,q:-G*u(p.kg),ref:m.name+(p.bn?" · batch "+p.bn:"")})});if(m.co1pid===it.id)M.push({d,t:"Mixing CO1"+r,q:-G*u(m.co1kg||0),ref:m.name});(m.pack||[]).forEach(p=>{if(p.pid===it.id)M.push({d,t:"Mixing packaging"+r,q:-G*p.qty,ref:m.name})})});
+ X.waste.forEach(e=>{if(e.pid===it.id)M.push({d:e.d,t:"Waste",q:-u(e.kg),ref:e.worker+(e.bn?" · batch "+e.bn:"")})});
+ X.returns.forEach(e=>{if(e.pid===it.id&&e.back)M.push({d:e.d,t:"Stock return",q:u(e.kg),ref:e.client+(e.bn?" · batch "+e.bn:"")})});
+ const lk=IXL();X.pick.forEach(p=>{if(!p.doneBy)return;p.lines.forEach((l,i)=>{if(l.pid===it.id&&l.done&&!lk.has(p.id+"|"+i)){M.push({d:l.d,t:"Picking slip",q:-u(l.kg),ref:p.client+(l.bn?" · batch "+l.bn:"")});if(p.returned)M.push({d:p.returned.d,t:"Picking slip returned",q:u(l.kg),ref:p.client})}})});
+ X.truck.forEach(t=>{if(t.pid===it.id)M.push({d:t.d,t:"Truck delivery",q:+t.units,ref:t.bn?"batch "+t.bn:""})});
  return M.sort((a,b)=>a.d<b.d?1:-1)}
 VIEW.stk=()=>{
  const a=AC(),R=stkRows();
@@ -2101,7 +2116,7 @@ function settings(){
 }
 function pkInit(){document.querySelectorAll("#pls .pkr").forEach(pkCalc)}
 /* Speed: while one screen is being drawn, each product's stock figures are worked out once and reused (the data cannot change mid-draw). */
-function render(){const own=!STC;if(own)STC=new Map();try{return renderView()}finally{if(own)STC=null}}
+function render(){const own=!STC;if(own)STC=new Map();try{return renderView()}finally{if(own){STC=null;IXC=null}}}
 function renderView(){if(window.__syncSeen)window.__syncSeen();document.body.classList.remove("cpdark");const a=document.getElementById("app"),axx=document.getElementById("accx");if(axx)axx.style.display="none";a.style.display="";if(LV===3&&V.acc){a.style.display="none";axx.style.display="block";accRender();return}if(!LV){a.innerHTML="";if(!document.getElementById("pin"))showLogin();return}if(LV===1&&!L1.has(V.view))V.view="home";const fid=document.activeElement&&(document.activeElement.id==="search"||document.activeElement.id==="clq"||document.activeElement.id==="wsearch")?document.activeElement.id:null;
  a.innerHTML=V.view==="panel"?(ROLE?panelv():home()):V.view==="veh"?(typeof vehv==="function"?vehv():home()):V.view==="pinfo"?pinfov():V.view==="chat"?chatv():V.view==="home"?home():V.view==="stock"?stock():V.view==="item"?detail():V.view==="add"?addview():V.view==="reports"?reports():V.view==="report"?report():V.view==="decant"?decant():V.view==="shopuse"?shopusev():V.view==="decrep"?decrep():V.view==="mixing"?mixing():V.view==="mixq"?mixqv():V.view==="myperf"?(LV===1&&V.me?myperfv():home()):V.view==="emps"?(LV>=2?empv():home()):V.view==="mixqc"?mixqc():V.view==="mixrep"?mixrep():V.view==="qc"?qcview():V.view==="pkqc"?pkqcv():V.view==="qcrep"?qcrepv():V.view==="sales"?salesrep():V.view==="salesrpt"?salesrpt():V.view==="clock"?clockv():V.view==="deliv"?delivv():V.view==="drvrep"?drvrepv():V.view==="perf"?perfv():V.view==="clients"?clientsv():V.view==="client"?clientv():V.view==="pick"?pickv():V.view==="waste"?wastev():V.view==="ret"?retv():V.view==="expiry"?expv():V.view==="wasteform"?wasteformv():V.view==="pickc"?pickcv():V.view==="waord"?(LV>=2?waordv():pickv()):V.view==="pickl"?picklv():V.view==="pickrep"?pickrepv():V.view==="truck"?trkmenu():V.view==="truckin"?truckv():V.view==="trkload"?trkloadv():V.view==="trkrep"?trkrepv():V.view==="workers"?wkview():V.view==="orders"?orders():settings();
  if(V.view==="pickc"||V.view==="waord")pkInit();
@@ -2477,7 +2492,7 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   else{it.h=it.h.filter(x=>x.d!==d);it.h.push({d,q,r,ts:Date.now()});if($("cx").value)it.exp=$("cx").value}
   save();render()}
  else if(t.dataset.bfin&&it){const b=it.bt[+t.dataset.bfin];if(b){const res=bSave(it,b.n,0,today(),0);V.bmsg={id:it.id,t:"Batch "+b.n+" finished. Total on hand: "+fmt(res.tot)}}save();render()}
- else if(t.dataset.delc&&it){const[d,q]=t.dataset.delc.split("|");const k=it.h.findIndex(x=>x.d===d&&String(x.q)===q);if(k>=0)it.h.splice(k,1);(it.bt||[]).forEach(b=>{b.h=b.h.filter(x=>x.d!==d);if(b.h.length&&bQ(b)>0)b.done=false});save();render()}
+ else if(t.dataset.delc&&it){const[d,q]=t.dataset.delc.split("|");askOk("Are you sure you want to delete the count of "+q+" on hand from "+d+" for "+it.n+"? This cannot be undone.",()=>{const it2=S.items.find(i=>i.id===it.id)||it,k=it2.h.findIndex(x=>x.d===d&&String(x.q)===q);if(k<0)return;it2.h.splice(k,1);(it2.bt||[]).forEach(b=>{b.h=b.h.filter(x=>x.d!==d);if(b.h.length&&bQ(b)>0)b.done=false});save();render()})}
  else if(id==="delitem"&&it){if(t.dataset.sure){defGone(it.n);S.items=S.items.filter(i=>i!==it);save();V.view="stock";render()}else{t.dataset.sure=1;t.textContent="Tap again to delete "+it.n+" and all its counts";t.style.color="var(--bad)"}}
  else if(id==="additem"){V.view="add";render();scrollTo(0,0)}
  else if(id==="saveitem"){const n=$("an").value.trim();let c=$("ac").value;const err=$("aerr");
@@ -2487,20 +2502,34 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   const q=parseFloat($("aq").value);const ni={id:Math.random().toString(36).slice(2,9),n,c,h:isNaN(q)?[]:[{d:today(),q,r:0}]};
   S.items.push(ni);const bn0=$("ab").value.trim();if(bn0&&!isNaN(q)){ni.h=[];ni.bt=[];bSave(ni,bn0,q,today(),0,$("ax").value)}else if($("ax").value)ni.exp=$("ax").value;save();V.view="item";V.id=ni.id;render();scrollTo(0,0)}
 });
-/* ---------- shared storage: every device reads and writes the artifact's db ---------- */
+/* ---------- shared storage: every device reads and writes the artifact's db ----------
+   Layout (from Dec 2026):
+   - v/<name>: one document per setting (worker list, categories, prices...), as before.
+   - k/<list>~<YYYYMM>-<nnn>: "packs". Each holds many list records (products, picking slips, invoices, clock-ins...),
+     each record as its own JSON text under r.<key>. Storage allows 25,000 documents, so one document per record filled it in weeks.
+   Adding a record merges into its pack on the server, so two devices adding at once never overwrite each other.
+   Changing a record (or a setting) first reads what is stored now and merges both devices' changes (merge3), under a short lease.
+   Records from the old layout (l/<list>/r/<key>, one document each) are moved into packs automatically and then deleted. */
 {
  const LISTS=["items","bk","dec","mix","waste","returns","pick","truck","orders","trips","clock","acc.docs","acc.exp","acc.cust","acc.supp","acc.emps","acc.runs","acc.vatpay","acc.xitems","veh"],LSET=new Set(LISTS);
  const SAFE=new Set(["home","veh","pickl","stock","orders","reports","report","decrep","mixrep","qc","qcrep","salesrpt","perf","clients","client","pick","pickrep","truck","trkrep","workers","expiry","drvrep","mixq"]);
  const okSeg=s=>/^[A-Za-z0-9_\-.~:@+]{1,120}$/.test(s)&&s!=="."&&s!=="..";
  const hsh=s=>{let a=2166136261,b=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=(Math.imul(b,33)^c)|0}return (a>>>0).toString(36)+(b>>>0).toString(36)};
- const keyOf=(p,r)=>{if(p==="clock")return "c"+hsh((r.worker||"")+"|"+(r.d||""));const id=r&&r.id!=null?String(r.id):"";return okSeg(id)?id:"h"+hsh(id||JSON.stringify(r))};
+ const keyOf=(p,r)=>{let k;if(p==="clock")k="c"+hsh((r.worker||"")+"|"+(r.d||""));else{const id=r&&r.id!=null?String(r.id):"";k=okSeg(id)?id:"h"+hsh(id||JSON.stringify(r))}return /^[A-Za-z0-9_-]{1,120}$/.test(k)?k:"h"+hsh(k)};
  const cs=x=>JSON.stringify(x,(k,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.keys(v).sort().reduce((o,q)=>(o[q]=v[q],o),{}):v);
  const lcol=p=>"l/"+p+"/r";
  const clone=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
- const mkAcc=()=>{S.acc=accDef();Object.keys(S.acc).forEach(k=>{if(!LSET.has("acc."+k))last["v/acc."+k]=cs({v:S.acc[k]})})};
+ const PK=60000,PMAX=180000; /* start a new pack past 60 KB; move a growing record out of a pack past 180 KB (a document may hold 256 KB) */
+ const mon=()=>{const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")};
+ const listOfQ=q=>q.slice(0,q.indexOf("|")),keyOfQ=q=>q.slice(q.indexOf("|")+1);
+ const mkAcc=()=>{S.acc=accDef();Object.keys(S.acc).forEach(k=>{if(!LSET.has("acc."+k)){const t=cs({v:S.acc[k]});srv.set("v/acc."+k,t);sent.set("v/acc."+k,t)}})};
  const list=p=>{if(p.startsWith("acc.")){if(!S.acc)mkAcc();const k=p.slice(4);if(!Array.isArray(S.acc[k]))S.acc[k]=[];return S.acc[k]}if(!Array.isArray(S[p]))S[p]=[];return S[p]};
- let db=null,ready=false,last={},om={},pend=new Map(),held=new Map(),heldT=null,tries={},busy=false,inflight=null,wrote=false,ro=false,err="",dirty=false,state="loading",first={},nfirst=0;
+ /* srv: what the server holds (record text, null = deleted); sent: what this device last saved or took from the server;
+    loc: the pack a record lives in; csz: pack sizes; cex: packs known to exist; om: record order; old: old-layout document of a record */
+ const srv=new Map(),sent=new Map(),loc=new Map(),csz=new Map(),cex=new Set(),om=new Map(),old=new Map(),inflight=new Set();
+ let db=null,ready=false,pend=new Map(),held=new Map(),heldT=null,tries={},busy=false,wrote=false,ro=false,err="",dirty=false,state="loading",first={},mig=null,oldDone=false,migBusy=false;const oldT=new Map();
  const OFFL="Can’t reach shared storage right now. Your changes are kept on this device and will be shared when the connection is back.";
+ const FULL="Shared storage is full, so new records stay on this device for now. They are shared as soon as there is room.";
  const bar=()=>{let el=document.getElementById("syncbar");if(!el){el=document.createElement("div");el.id="syncbar";el.setAttribute("role","status");el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:95;max-width:min(560px,calc(100% - 24px));background:var(--nt);color:var(--ntt);border:2px solid var(--ntb);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.18);padding:10px 14px;font:14px/1.4 system-ui,-apple-system,sans-serif;display:none;gap:10px;align-items:center";document.body.appendChild(el);el.addEventListener("click",e=>{if(e.target.id==="syncref"){dirty=false;if(LV===3&&V.acc)accRender();else render();bar()}})}
   let m="",b="";
   if(state==="loading")m="Loading shared data…";
@@ -2511,62 +2540,206 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   else if(dirty&&LV){m="Other staff updated the data.";b=`<button id="syncref" style="padding:6px 12px;font-size:14px">Refresh</button>`}
   el.style.display=m?"flex":"none";el.innerHTML=m?`<span style="flex:1">${esc(m)}</span>${b}`:""};
  window.__syncSeen=()=>{if(dirty){dirty=false;setTimeout(bar,0)}};
- function cur(){const m={};
-  Object.keys(S).forEach(k=>{if(k!=="acc"&&!LSET.has(k))m["v/"+k]={v:S[k]}});
-  if(S.acc)Object.keys(S.acc).forEach(k=>{if(!LSET.has("acc."+k))m["v/acc."+k]={v:S.acc[k]}});
-  LISTS.forEach(p=>{const k=p.split("."),a=k.length>1?(S.acc||{})[k[1]]:S[p];if(!Array.isArray(a))return;let mx=-1;const ps=a.map(r=>lcol(p)+"/"+keyOf(p,r));ps.forEach(q=>{if(om[q]!=null&&om[q]>mx)mx=om[q]});a.forEach((r,i)=>{const q=ps[i];if(om[q]==null)om[q]=++mx;m[q]={o:om[q],v:r}})});
+
+ /* ---- merging two devices' changes to one record: base = what both started from ---- */
+ const isO=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
+ const eq=(a,b)=>a===b||(a!==undefined&&b!==undefined&&cs(a)===cs(b));
+ function m3(b,l,r){
+  if(eq(l,b))return r;if(eq(r,b)||eq(l,r))return l;
+  if(isO(l)&&isO(r)){const B=isO(b)?b:{},o={};
+   new Set([...Object.keys(r),...Object.keys(l)]).forEach(k=>{const inL=k in l,inR=k in r,inB=k in B;
+    if(inL&&inR)o[k]=m3(B[k],l[k],r[k]);
+    else if(inL){if(!inB||!eq(B[k],l[k]))o[k]=l[k]}   /* removed on the other device: keep only if changed here */
+    else if(!inB||!eq(B[k],r[k]))o[k]=r[k]});          /* removed here: keep only if changed on the other device */
+   return o}
+  if(Array.isArray(l)&&Array.isArray(r))return mA(Array.isArray(b)?b:[],l,r);
+  return l}
+ /* lists inside a record (counts, batches, slip lines, worker names): matched by id, batch name or date when those are unique, else by content */
+ function mA(b,l,r){
+  const fk=["id","n","d"].find(f=>[b,l,r].every(a=>a.every(x=>isO(x)&&x[f]!=null)&&new Set(a.map(x=>String(x[f]))).size===a.length)&&(l.length||r.length));
+  if(fk){const K=x=>String(x[fk]),B=new Map(b.map(x=>[K(x),x])),L=new Map(l.map(x=>[K(x),x])),R=new Set(r.map(K)),o=[];
+   r.forEach(x=>{const k=K(x),lx=L.get(k),bx=B.get(k);if(lx)o.push(m3(bx,lx,x));else if(!bx||!eq(bx,x))o.push(x)});
+   l.forEach(x=>{const k=K(x);if(!R.has(k)&&(!B.has(k)||!eq(B.get(k),x)))o.push(x)});
+   return o}
+  const cnt=a=>{const m=new Map();a.forEach(x=>{const k=cs(x);m.set(k,(m.get(k)||0)+1)});return m};
+  const Bc=cnt(b),Lc=cnt(l),Rc=cnt(r),rem=new Map(),add=new Map(),o=[];
+  Bc.forEach((n,k)=>{const d=n-(Lc.get(k)||0);if(d>0)rem.set(k,d)});
+  Lc.forEach((n,k)=>{const d=(n-(Bc.get(k)||0))-Math.max(0,(Rc.get(k)||0)-(Bc.get(k)||0));if(d>0)add.set(k,d)});
+  r.forEach(x=>{const k=cs(x),d=rem.get(k)||0;if(d>0){rem.set(k,d-1);return}o.push(x)});
+  l.forEach(x=>{const k=cs(x),d=add.get(k)||0;if(d>0){add.set(k,d-1);o.push(x)}});
+  return o}
+ window.__merge3=m3;
+
+ /* ---- what this device holds now, as texts ---- */
+ function cur(){const m=new Map();
+  Object.keys(S).forEach(k=>{if(k!=="acc"&&!LSET.has(k))m.set("v/"+k,cs({v:S[k]}))});
+  if(S.acc)Object.keys(S.acc).forEach(k=>{if(!LSET.has("acc."+k))m.set("v/acc."+k,cs({v:S.acc[k]}))});
+  LISTS.forEach(p=>{const a=p.startsWith("acc.")?(S.acc||{})[p.slice(4)]:S[p];if(!Array.isArray(a))return;let mx=-1;const qs=a.map(r=>p+"|"+keyOf(p,r));
+   qs.forEach(q=>{const o=om.get(q);if(o!=null&&o>mx)mx=o});
+   a.forEach((r,i)=>{const q=qs[i];if(!om.has(q))om.set(q,++mx);m.set(q,JSON.stringify({o:om.get(q),v:r}))})});
   return m}
  function push(){if(!ready||ro||!db)return;const m=cur();
-  for(const q in m){const s=cs(m[q]);if(last[q]!==s){last[q]=s;pend.set(q,s)}}
-  for(const q in last)if(q.startsWith("l/")&&!(q in m)){delete last[q];delete om[q];pend.set(q,null)}
+  for(const [q,s] of m)if(sent.get(q)!==s){sent.set(q,s);pend.set(q,s)}
+  for(const [q,s] of sent)if(s!==null&&!q.startsWith("v/")&&!m.has(q)){sent.set(q,null);if(loc.has(q)||old.has(q))pend.set(q,null);else pend.delete(q)}
   pump()}
+
+ /* ---- packs ---- */
+ function openPack(p,len,res){const pre=p+"~"+mon()+"-",sz=c=>(csz.get(c)||0)+(res.get(c)||0);let n=-1;
+  for(const c of csz.keys())if(c.startsWith(pre)){const k=+c.slice(pre.length);if(k>n)n=k}
+  const P3=x=>pre+String(x).padStart(3,"0");   /* padded, so packs sort in the order they were started */
+  if(n>=0&&sz(P3(n))+len<=PK)return P3(n);
+  const id=P3(n+1);if(!csz.has(id))csz.set(id,0);return id}
+ const TAB=Math.random().toString(36).slice(2,10)+Date.now().toString(36),slp=ms=>new Promise(r=>setTimeout(r,ms));
+ /* a short lease, so two devices never read-merge-write the same document at the same moment */
+ async function lease(ref){for(let k=0;k<40;k++){let r;try{r=await ref.acquire({holder:TAB,ttlMs:2000})}catch(e){const c=e&&e.code;if(c==="capability_removed"||c==="capability_disabled")return false;throw e}
+  if(r&&r.acquired)return true;await slp(120+Math.random()*250)}return false}
+ const unlease=ref=>{try{if(typeof ref.release==="function")ref.release({holder:TAB}).catch(()=>{})}catch(e){}};
+ function putRec(q,t){const p=listOfQ(q),k=keyOfQ(q),a=list(p),i=a.findIndex(r=>keyOf(p,r)===k);
+  if(t==null){if(i>=0)a.splice(i,1);om.delete(q);return}
+  const x=JSON.parse(t),v=x.v;om.set(q,+x.o||0);
+  if(i>=0)a[i]=v;else{const o=om.get(q);let j=a.findIndex(r=>(om.get(p+"|"+keyOf(p,r))??-1)>o);if(j<0)j=a.length;a.splice(j,0,v)}}
+ function putVal(q,t){const k=q.slice(2),v=clone(JSON.parse(t).v);if(k.startsWith("acc.")){if(!S.acc)mkAcc();S.acc[k.slice(4)]=v}else S[k]=v}
+ async function wPack(c,items,mv){
+  const ref=db.doc(DBP+"k/"+c),p=c.slice(0,c.indexOf("~"));
+  const need=!cex.has(c)||items.some(([q])=>srv.get(q)!=null&&loc.get(q)===c);
+  let fresh=null,got=false;
+  if(need){await lease(ref);const g=await ref.get();got=true;if(g.exists){fresh=g.data()||{};cex.add(c)}}
+  const body={},merged=[];
+  for(const [q,s0] of items){const k=keyOfQ(q);let s=s0;
+   if(fresh&&s!==null&&srv.get(q)!=null&&loc.get(q)===c){const rv=(fresh.r||{})[k],bs=srv.get(q);
+    if(typeof rv==="string"&&rv!==bs&&rv!==s){try{s=JSON.stringify(m3(JSON.parse(bs),JSON.parse(s),JSON.parse(rv)))}catch(e){}if(s!==s0)merged.push([q,s])}}
+   body[k]=s}
+  for(const q of mv)body[keyOfQ(q)]=null;
+  if(got&&!fresh)await ref.set({l:p,k:c,r:body});else await ref.update({r:body});
+  if(got)unlease(ref);
+  cex.add(c);let sz=csz.get(c)||0;
+  for(const [q] of items){const s=body[keyOfQ(q)],was=loc.get(q)===c?srv.get(q):null;sz+=(s?s.length:0)-(was?was.length:0);srv.set(q,s);loc.set(q,c)}
+  csz.set(c,Math.max(0,sz));
+  if(merged.length){const I=new Map(items);merged.forEach(([q,s])=>{const mine=I.get(q),now=sent.get(q);
+    if(now===mine){sent.set(q,s);putRec(q,s)}
+    else if(now!=null){try{const t=JSON.stringify(m3(JSON.parse(mine),JSON.parse(now),JSON.parse(s)));sent.set(q,t);putRec(q,t);pend.set(q,t)}catch(e){}}});changed()}  /* also changed here meanwhile: merge that in too */
+  return items.map(([q])=>q)}
+ async function wVal(q,s){const ref=db.doc(DBP+q);let out=s;
+  if(srv.has(q)){await lease(ref);const g=await ref.get();
+   if(g.exists){const rv=cs(g.data()),bs=srv.get(q);if(rv!==bs&&rv!==s){try{out=cs(m3(JSON.parse(bs),JSON.parse(s),JSON.parse(rv)))}catch(e){}}}}
+  await ref.set(JSON.parse(out));unlease(ref);srv.set(q,out);
+  if(out!==s){const now=sent.get(q);if(now===s){sent.set(q,out);putVal(q,out)}else if(now!=null){try{const t=cs(m3(JSON.parse(s),JSON.parse(now),JSON.parse(out)));sent.set(q,t);putVal(q,t);pend.set(q,t)}catch(e){}}changed()}}
+ async function dropOld(qs){const L=qs.filter(q=>old.has(q));
+  for(let i=0;i<L.length;i+=16)await Promise.all(L.slice(i,i+16).map(async q=>{try{await db.doc(old.get(q)).delete();old.delete(q)}catch(e){}}));
+  }
+ /* While the move is new, phones still on the old version keep reading the old copy, so it is kept in step and removed after 3 days (also a safety copy).
+    meta/mig: {copied: time} once every record is in a pack, then {done: 1, at: time} once the old copy is gone. */
+ async function syncOld(items){const L=items.filter(([q])=>old.has(q));if(!L.length)return;
+  if(mig&&mig.done)return dropOld(L.map(x=>x[0]));
+  for(const [q] of L){const t=srv.get(q);if(t==null){await dropOld([q]);continue}if(oldT.get(q)===t)continue;
+   try{await db.doc(old.get(q)).set(JSON.parse(t));oldT.set(q,t)}catch(e){}}}
+ const GRACE=window.__migGrace!=null?+window.__migGrace:3*864e5;let migT=null;
+ async function migStep(){if(!oldDone||migBusy||!db||ro||(mig&&mig.done))return;migBusy=true;
+  try{const setM=async m=>{await db.doc(DBP+"meta/mig").set(m);mig=m};
+   if(!old.size)return await setM({done:1,at:Date.now()});
+   if(![...old.keys()].every(q=>srv.get(q)!=null&&srv.get(q)===sent.get(q)))return;
+   if(!mig||!mig.copied)await setM({copied:Date.now()});
+   const left=+mig.copied+GRACE-Date.now();
+   if(left>0){if(!migT&&left<12*3600e3)migT=setTimeout(()=>{migT=null;migStep()},left+5000);return}
+   await dropOld([...old.keys()]);
+   if(!old.size)await setM({done:1,at:Date.now()})}
+  catch(e){}finally{migBusy=false}}
+ function fail2(q,s,e){const c=e&&e.code,net=c==="unavailable"||c==="resource_exhausted",keep=()=>{if(!pend.has(q)&&sent.get(q)===s)held.set(q,s)};
+  if(c==="invalid_argument"&&!wrote){ro=true;return}
+  if(net&&(tries[q]=(tries[q]||0)+1)<4){if(!pend.has(q)&&sent.get(q)===s)pend.set(q,s);return "wait"}
+  keep();err=net?OFFL:c==="quota_exceeded"?FULL:"Some changes couldn’t be shared ("+(c||"error")+"). They are kept on this device and tried again shortly.";
+  if(!heldT)heldT=setTimeout(()=>{heldT=null;tries={};for(const [k,v] of held)if(!pend.has(k)&&sent.get(k)===v)pend.set(k,v);held.clear();pump()},net?5000:60000)}
  async function pump(){if(busy)return;busy=true;let did=false;
-  while(pend.size&&!ro){const [q,s]=pend.entries().next().value;pend.delete(q);inflight=q;
-   try{if(s===null)await db.doc(DBP+q).delete();else if(s.length>250000){err="One record is too large to share (over 250 KB), so it stays on this device. Remove an attached document to fix it."}else await db.doc(DBP+q).set(JSON.parse(s));wrote=true;did=true;delete tries[q];if(err===OFFL)err=""}
-   catch(e){const c=e&&e.code,net=c==="unavailable"||c==="resource_exhausted";
-    if(c==="invalid_argument"&&!wrote)ro=true;
-    else if(net&&(tries[q]=(tries[q]||0)+1)<4){await new Promise(r=>setTimeout(r,800+Math.random()*1200*tries[q]));if(!pend.has(q))pend.set(q,s)}
-    else if(net){/* can't reach storage: keep this and everything waiting, and try again shortly instead of dropping it */
-     held.set(q,s);for(const [k,v] of pend)held.set(k,v);pend.clear();err=OFFL;
-     if(!heldT)heldT=setTimeout(()=>{heldT=null;for(const [k,v] of held)if(!pend.has(k)&&(v===null?!(k in last):last[k]===v))pend.set(k,v);held.clear();pump()},5000)}
-    else if(c==="quota_exceeded")err="Shared storage is full, so new records stay on this device. Delete old records to free space.";
-    else err="Some changes couldn’t be shared ("+(c||"error")+"). They are kept on this device.";}
-   inflight=null}
+  try{while(pend.size&&!ro){
+   /* everything waiting, one write per document */
+   const jobs=new Map(),tomb=new Map(),res=new Map(),add=(m,d,x)=>{let a=m.get(d);if(!a)m.set(d,a=[]);a.push(x)};
+   for(const [q,s] of pend){if(q.startsWith("v/")){add(jobs,q,[q,s]);continue}
+    let c=loc.get(q);
+    if(s===null){if(c)add(jobs,c,[q,s]);else if(old.has(q))dropOld([q]);continue}
+    if(c&&(csz.get(c)||0)-((srv.get(q)||"").length)+s.length>PMAX){add(tomb,c,q);c=null}   /* grown too big: move it to a fresh pack */
+    if(!c){c=openPack(listOfQ(q),s.length+keyOfQ(q).length,res);res.set(c,(res.get(c)||0)+s.length+keyOfQ(q).length)}
+    if(!loc.has(q))loc.set(q,c);
+    add(jobs,c,[q,s])}
+   for(const q of pend.keys())inflight.add(q);   /* until written, other devices' copies of these must not move the merge base */
+   pend.clear();
+   for(const [c,qs] of tomb){if(!jobs.has(c))jobs.set(c,[])}
+   let wait=false;
+   for(const [d,items] of jobs){items.forEach(([q])=>inflight.add(q));
+    try{if(d.startsWith("v/"))await wVal(d,items[0][1]);else{const mv=tomb.get(d)||[];await wPack(d,items,mv);await syncOld(items)}
+     did=true;wrote=true;items.forEach(([q])=>delete tries[q]);if(err===OFFL||err===FULL)err=""}
+    catch(e){const c=e&&e.code;
+     if(c==="invalid_argument"&&wrote&&!d.startsWith("v/")){csz.set(d,1e9);items.forEach(([q,s])=>{if(srv.get(q)==null&&loc.get(q)===d)loc.delete(q);if(!pend.has(q)&&sent.get(q)===s)pend.set(q,s)})}  /* pack too big: next round puts these in a new pack */
+     else items.forEach(([q,s])=>{if(fail2(q,s,e)==="wait")wait=true})}
+    finally{items.forEach(([q])=>inflight.delete(q))}
+    if(ro)break}
+   for(const items of jobs.values())items.forEach(([q])=>inflight.delete(q));
+   if(wait)await slp(800+Math.random()*1500)}}
+  finally{busy=false}
   if(did&&!ro)try{await db.doc(DBP+"meta/rev").set({t:Date.now()})}catch(e){}
-  busy=false;bar()}
- function changed(){lsPut();
+  bar();if(!pend.size)migStep()}
+
+ /* ---- the screen after other devices' changes ---- */
+ function changed(){lsLater();
   {const o=document.getElementById("outboard");if(LV&&V.view==="clock"&&o)o.outerHTML=outBoard()}
   const f=document.activeElement,typing=f&&/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName);
   if(!LV){}else if(V.view==="panel"&&ROLE&&!V.acc){if(window.__liveChanged)window.__liveChanged()}else if(LV===3&&V.acc){if(!A.m&&!A.ed&&!typing)accRender();else dirty=true}
   else if((SAFE.has(V.view)||(V.view==="clock"&&!V.kn)||(V.view==="deliv"&&!V.dord))&&!typing&&!$("modalroot").innerHTML)render();else dirty=true;
   bar()}
+
+ /* ---- first load ---- */
  function init(){
-  const any=Object.values(first).some(s=>s.size>0);
+  const kd=first.k.docs,vd=first.v.docs,od=first.old||{};
+  const any=kd.length||vd.length||Object.values(od).some(a=>a.length);
   if(any){
    try{if(!localStorage.getItem(KEY+"-before-shared"))localStorage.setItem(KEY+"-before-shared",JSON.stringify(S))}catch(e){}
    const N={cfg:{margin:20,cover:1,last:4},cats:[],items:[]},acc={};let hasAcc=false;
-   first.v.docs.forEach(d=>{const x=d.data(),k=d.id;last["v/"+k]=cs(x);if(k.startsWith("acc.")){acc[k.slice(4)]=clone(x.v);hasAcc=true}else N[k]=clone(x.v)});
-   LISTS.forEach(p=>{const a=first[p].docs.map(d=>{const x=d.data(),q=lcol(p)+"/"+d.id;last[q]=cs(x);om[q]=x.o;return {o:+x.o||0,id:d.id,v:clone(x.v)}}).sort((a,b)=>a.o-b.o||(a.id<b.id?-1:1)).map(r=>r.v);if(!a.length)return;if(p.startsWith("acc.")){acc[p.slice(4)]=a;hasAcc=true}else N[p]=a});
+   vd.forEach(d=>{const x=d.data(),k=d.id,q="v/"+k,t=cs(x);srv.set(q,t);sent.set(q,t);if(k.startsWith("acc.")){acc[k.slice(4)]=clone(x.v);hasAcc=true}else N[k]=clone(x.v)});
+   /* packs, oldest first: when a record is in two packs, the later pack wins */
+   const T=new Map();
+   kd.map(d=>({id:d.id,x:d.data()||{}})).sort((a,b)=>a.id<b.id?-1:1).forEach(({id,x})=>{const p=x.l||id.slice(0,id.indexOf("~")),R=x.r||{};let sz=0;cex.add(id);
+    for(const k in R){const t=R[k],q=p+"|"+k;if(t!=null)sz+=t.length+k.length;loc.set(q,id);srv.set(q,t);sent.set(q,t);T.set(q,t)}
+    csz.set(id,sz)});
+   /* records still in the old layout win: they were saved by a device on the old version */
+   for(const p in od)od[p].forEach(d=>{const x=d.data()||{};if(x.v==null)return;const q=p+"|"+keyOf(p,x.v);old.set(q,DBP+lcol(p)+"/"+d.id);
+    const t=JSON.stringify({o:+x.o||0,v:x.v});oldT.set(q,t);if(T.get(q)!==t)T.set(q,t)});
+   const G={};for(const [q,t] of T){if(t==null)continue;const p=listOfQ(q),x=JSON.parse(t);om.set(q,+x.o||0);(G[p]=G[p]||[]).push({o:+x.o||0,k:keyOfQ(q),v:x.v})}
+   LISTS.forEach(p=>{const a=(G[p]||[]).sort((a,b)=>a.o-b.o||(a.k<b.k?-1:1)).map(r=>r.v);if(!a.length)return;if(p.startsWith("acc.")){acc[p.slice(4)]=a;hasAcc=true}else N[p]=a});
    if(hasAcc){N.acc=Object.assign(accDef(),acc)}
    S=N;lsPut();
   }
   ready=true;state="ok";
-  if(!any){ensureEmp();push()}else{const a=repairDefaults(),b=ensureEmp();if(a||b)save()}
-  if(LV===3&&V.acc)accRender();else render();bar()}
- function onFirst(name,snap){if(snap.metadata.fromCache)return;if(!(name in first))nfirst++;first[name]=snap;if(nfirst===LISTS.length+1)init()}
- function onVals(snap){if(!ready)return onFirst("v",snap);let ch=false;
-  snap.docChanges().forEach(c=>{const k=c.doc.id,q="v/"+k;if(c.type==="removed"||pend.has(q)||inflight===q)return;const x=c.doc.data(),s=cs(x);if(last[q]===s)return;last[q]=s;
-   if(k.startsWith("acc.")){if(!S.acc)mkAcc();S.acc[k.slice(4)]=clone(x.v)}else S[k]=clone(x.v);ch=true});
+  if(!any){ensureEmp();push()}else{const a=repairDefaults(),b=ensureEmp();if(a||b)save();else push()}
+  if(LV===3&&V.acc)accRender();else render();bar();
+  /* finish moving: old-layout documents whose record is already in a pack are deleted; the rest are written by push() above */
+  if(mig&&mig.done&&Date.now()-(+mig.at||0)<30*864e5)setTimeout(sweep,8000)}
+ /* for a month after the move, look once per visit for records a device still on the old version saved the old way */
+ async function sweep(){const od=await readOld().catch(()=>null);if(!od)return;let n=0;
+  for(const p in od)od[p].forEach(d=>{const x=d.data()||{};if(x.v==null)return;const q=p+"|"+keyOf(p,x.v);old.set(q,DBP+lcol(p)+"/"+d.id);
+   const t=JSON.stringify({o:om.has(q)?om.get(q):+x.o||0,v:x.v});n++;if(sent.get(q)!==t){sent.set(q,t);putRec(q,t);pend.set(q,t)}else if(srv.get(q)===t)dropOld([q])});
+  if(n){changed();pump()}}
+ async function readOld(){const out={};for(const p of LISTS){const r=await db.collection(DBP+lcol(p)).get();if(r.docs.length)out[p]=r.docs}return out}
+ function onFirst(name,snap){if(snap.metadata&&snap.metadata.fromCache)return;first[name]=snap;if(first.k&&first.v&&"old" in first&&!ready)init()}
+ /* a change saved on this device but not yet sent goes first, so it is merged rather than overwritten */
+ const flushSave=()=>{if(window.__saveWait){clearTimeout(window.__saveWait);window.__saveWait=null;push()}};
+ function onVals(snap){if(!ready)return onFirst("v",snap);flushSave();let ch=false;
+  snap.docChanges().forEach(c=>{const k=c.doc.id,q="v/"+k;if(c.type==="removed")return;if(pend.has(q)||inflight.has(q))return;   /* keep the base this device's change started from; the save merges */
+   const t=cs(c.doc.data());if(srv.get(q)===t)return;srv.set(q,t);
+   if(sent.get(q)===t)return;sent.set(q,t);putVal(q,t);ch=true});
   if(ch)changed()}
- function onList(p,snap){if(!ready)return onFirst(p,snap);let ch=false;
-  snap.docChanges().forEach(c=>{const id=c.doc.id,q=lcol(p)+"/"+id;if(pend.has(q)||inflight===q)return;const a=list(p),i=a.findIndex(r=>keyOf(p,r)===id);
-   if(c.type==="removed"){if(!(q in last))return;delete last[q];delete om[q];if(i>=0)a.splice(i,1);ch=true;return}
-   const x=c.doc.data(),s=cs(x);if(last[q]===s)return;last[q]=s;om[q]=+x.o||0;const v=clone(x.v);
-   if(i>=0)a[i]=v;else{let j=a.findIndex(r=>(om[lcol(p)+"/"+keyOf(p,r)]??-1)>om[q]);if(j<0)j=a.length;a.splice(j,0,v)}ch=true});
+ function onPacks(snap){if(!ready)return onFirst("k",snap);flushSave();let ch=false;
+  snap.docChanges().forEach(c=>{if(c.type==="removed")return;const id=c.doc.id,x=c.doc.data()||{},p=x.l||id.slice(0,id.indexOf("~")),R=x.r||{};let sz=0;cex.add(id);
+   for(const k in R){const t=R[k],q=p+"|"+k;if(t!=null)sz+=t.length+k.length;const at=loc.get(q);
+    if(at&&at!==id&&at>id)continue;            /* an older pack: the record has moved on */
+    if(t==null&&!at)continue;
+    if(at===id&&srv.get(q)===t)continue;
+    if(pend.has(q)||inflight.has(q))continue;   /* keep the base this device's change started from; the save merges */
+    loc.set(q,id);srv.set(q,t);
+    if(sent.get(q)===t)continue;
+    sent.set(q,t);putRec(q,t);ch=true}
+   csz.set(id,sz)});
   if(ch)changed()}
  const fail=e=>{const c=e&&e.code;if(c==="revoked"||c==="not_granted"||c==="capability_disabled"||c==="capability_removed"){state="off";ready=false;db=null}else if(!ready)state="slow";else err="The connection to shared storage stopped. Reload the app to reconnect.";bar()};
- syncPush=push;window.__syncIdle=()=>!busy&&!pend.size;
- const TAB=Math.random().toString(36).slice(2,10)+Date.now().toString(36),slp=ms=>new Promise(r=>setTimeout(r,ms));
+ syncPush=push;window.__syncIdle=()=>!busy&&!pend.size&&!window.__saveWait;
  window.__claimNo=async(kind,localN,wait)=>{if(!db||!ready)return null;const ref=db.doc(DBP+"ctr/"+kind);
   await slp(Math.random()*400);let told=false;
   for(let k=0;k<30;k++){let res;try{res=await ref.acquire({holder:TAB,ttlMs:2000})}catch(e){return null}
@@ -2580,9 +2753,25 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   if(!d){clearTimeout(slow);state="off";bar();return}
   db=d;window.__db=d;try{window.__dbReady&&window.__dbReady(d)}catch(e){}
   db.collection(DBP+"v").onSnapshot(onVals,fail);
-  LISTS.forEach(p=>db.collection(DBP+lcol(p)).onSnapshot(s=>onList(p,s),fail));
- })();
+  db.collection(DBP+"k").onSnapshot(onPacks,fail);
+  /* has this branch been moved to packs yet? if not, read the old layout too */
+  for(let k=0;;k++){try{const g=await db.doc(DBP+"meta/mig").get();mig=g.exists?g.data():null;
+    if(mig&&mig.done){first.old={};oldDone=true}else{first.old=await readOld();oldDone=true}break}
+   catch(e){if(k>=4){state="slow";bar()}await slp(Math.min(15000,1500*(k+1)))}}
+  if(first.k&&first.v&&!ready)init()})();
 }
+/* Read a branch's lists (used by the Owner panel and the full download): packs, plus any records still in the old layout. */
+async function brLists(db,P,keys){
+ const LS=["items","bk","dec","mix","waste","returns","pick","truck","orders","trips","clock","acc.docs","acc.exp","acc.cust","acc.supp","acc.emps","acc.runs","acc.vatpay","acc.xitems","veh"];
+ const want=new Set(keys||LS),T=new Map(),hk=s=>{let a=2166136261,b=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=(Math.imul(b,33)^c)|0}return (a>>>0).toString(36)+(b>>>0).toString(36)};
+ const keyOf=(p,r)=>{let k;if(p==="clock")k="c"+hk((r.worker||"")+"|"+(r.d||""));else{const id=r&&r.id!=null?String(r.id):"";k=/^[A-Za-z0-9_\-.~:@+]{1,120}$/.test(id)&&id!=="."&&id!==".."?id:"h"+hk(id||JSON.stringify(r))}return /^[A-Za-z0-9_-]{1,120}$/.test(k)?k:"h"+hk(k)};
+ const packs=(await xCol(db,P+"k")).sort((a,b)=>a.id<b.id?-1:1);
+ packs.forEach(({id,data})=>{const p=data.l||id.slice(0,id.indexOf("~"));if(!want.has(p))return;const R=data.r||{};for(const k in R)T.set(p+"|"+k,R[k])});
+ let mg=null;try{const g=await db.doc(P+"meta/mig").get();mg=g.exists?g.data():null}catch(e){}
+ if(!mg||!mg.done||Date.now()-(+mg.at||0)<30*864e5)for(const p of want){const a=await xCol(db,P+"l/"+p+"/r");a.forEach(({data})=>{if(data.v!=null)T.set(p+"|"+keyOf(p,data.v),JSON.stringify({o:+data.o||0,v:data.v}))})}
+ const out={};for(const [q,t] of T){if(t==null)continue;const p=q.slice(0,q.indexOf("|"));let x;try{x=JSON.parse(t)}catch(e){continue}(out[p]=out[p]||[]).push(x)}
+ for(const p in out)out[p]=out[p].sort((a,b)=>(+a.o||0)-(+b.o||0)).map(x=>x.v).filter(Boolean);
+ return out}
 
 /* ---- refresh button (top of every screen) ---- */
 document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("#apprf");if(!b)return;b.disabled=true;
@@ -2659,12 +2848,13 @@ async function exportAll(){
  try{
   for(const b of BR){say("Reading "+b.n+"…");const P=BRP(b.id),v={},lists={};
    (await xCol(db,P+"v")).forEach(d=>{v[d.id]=d.data.v});
-   for(const l of LS){const a=(await xCol(db,P+"l/"+l+"/r")).sort((x,y)=>(+x.data.o||0)-(+y.data.o||0)).map(d=>d.data.v).filter(Boolean);if(a.length)lists[l]=a}
+   Object.assign(lists,await brLists(db,P,LS));
    out.branches[b.id]={name:b.n,v,lists}}
   say("Reading chat…");
   out.dmi=(await xCol(db,"dmi")).map(d=>Object.assign({id:d.id},d.data));
   const rooms=["all",...BR.map(b=>b.id),...out.dmi.map(d=>d.id)];
-  for(const r of rooms){const a=(await xCol(db,"chat/"+r+"/m")).map(d=>Object.assign({id:d.id},d.data)).sort((x,y)=>(+x.ts||0)-(+y.ts||0));if(a.length)out.chat[r]=a}
+  for(const r of rooms){const M=new Map();(await xCol(db,"chat/"+r+"/m")).forEach(d=>M.set(d.id,Object.assign({id:d.id},d.data)));(await xCol(db,"chat/"+r+"/p")).forEach(d=>{const m=d.data.m||{};for(const id in m)if(m[id])M.set(id,Object.assign({id},m[id]))});
+   const a=[...M.values()].sort((x,y)=>(+x.ts||0)-(+y.ts||0));if(a.length)out.chat[r]=a}
   const d=await claude.use("downloads");if(!d)return say("Downloads are not available here.");
   await d.save({filename:"atlin-export-"+today()+".json",data:JSON.stringify(out)});
   const n=Object.values(out.branches).reduce((a,b)=>a+((b.lists.items||[]).length),0);
@@ -2849,9 +3039,8 @@ async function liveFetch(b,tries){
  const db=window.__db,X=LIVE.B[b.id],P=BRP(b.id);if(!db||!X)return;
  if(X._busy){X._again=true;return}X._busy=true;
  try{const g=async k=>{const d=await db.doc(P+"v/"+k).get();return d.exists?(d.data()||{}).v:undefined};
-  const [cfg,cats]=await Promise.all([g("cfg"),g("cats")]);const L={};
-  for(const k of LVL)L[k]=await slCol(db,P+"l/"+k+"/r");
-  X.cfg=Object.assign({margin:20,cover:1,last:4},cfg||{});X.cats=cats||[];LVL.forEach(k=>X[k]=L[k]);X._ok=true;X._err=null;X._at=Date.now()}
+  const [cfg,cats]=await Promise.all([g("cfg"),g("cats")]);const L=await brLists(db,P,LVL);
+  X.cfg=Object.assign({margin:20,cover:1,last:4},cfg||{});X.cats=cats||[];LVL.forEach(k=>X[k]=L[k]||[]);X._ok=true;X._err=null;X._at=Date.now()}
  catch(e){const c=(e&&e.code)||"error";X._busy=false;
   if((tries||0)<4){setTimeout(()=>liveFetch(b,(tries||0)+1),1500*((tries||0)+1)+Math.random()*1000);return}
   if(!X._ok)X._err=c}
@@ -2928,7 +3117,7 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
 document.addEventListener("change",e=>{const t=e.target,c=t.id==="dslip"?$("dcl"):t.id==="mslip"?$("mcl"):null;if(!c||!t.value)return;const o=t.selectedOptions[0];if(o&&o.dataset.cl)c.value=o.dataset.cl});
 /* ---- chat & notices ---- */
 const ROOMS=()=>[{id:"all",n:"All branches"},...BR.map(b=>({id:b.id,n:""+b.n}))];
-const CH={m:{},sub:{},err:""};
+const CH={m:{},sub:{},err:"",pk:{},old:{},np:{}};
 const isPR=r=>/^p-/.test(r||"");
 const slug=x=>String(x||"").replace(/[^A-Za-z0-9]+/g,"_").slice(0,40);
 const PR=(b,rc,w)=>"p-"+b+"-"+rc+"-"+slug(w);
@@ -2961,9 +3150,25 @@ const seenK=r=>"atlin-chat-seen-"+r+(/^p-/.test(r||"")?"~"+whoId():"");
 const myRooms=()=>ROLE?ROOMS().map(r=>r.id):["all",BRID];
 function chatStart(){if(!window.__db||!LV)return;myRooms().forEach(chatSub);
  if(!CH.sub.__dmi){CH.sub.__dmi=1;try{window.__db.collection("dmi").onSnapshot(s=>{CH.dmi=s.docs.map(d=>Object.assign({id:d.id},d.data())).filter(x=>prOf(x.id));CH.dmi.filter(x=>iAmRc(x.id)).forEach(x=>chatSub(x.id));dmRead();chatChanged("__dmi")},()=>{CH.sub.__dmi=0})}catch(e){CH.sub.__dmi=0}}}
+/* Chat messages are packed many to a document: chat/<room>/p/<YYYYMM>-<nnn>, each message under m.<id>.
+   Messages from before the change stay where they were (chat/<room>/m/<id>) and are still shown. */
+function chatMerge(room){const M=new Map();(CH.old[room]||[]).forEach(x=>M.set(x.id,x));(CH.np[room]||[]).forEach(x=>M.set(x.id,x));
+ CH.m[room]=[...M.values()].sort((a,b)=>(a.ts||0)-(b.ts||0)).slice(-200);chatChanged(room)}
+async function chatPut(db,room,id,msg){const P="chat/"+room+"/p/",d=new Date(),mo=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0"),K=CH.pk[room]||(CH.pk[room]={}),len=JSON.stringify(msg).length+id.length;
+ let n=-1;Object.keys(K).forEach(k=>{if(k.startsWith(mo+"-")){const x=+k.slice(7);if(x>n)n=x}});
+ let k=mo+"-"+String(Math.max(0,n)).padStart(3,"0");if(n>=0&&K[k].sz+len>120000)k=mo+"-"+String(n+1).padStart(3,"0");
+ const ref=db.doc(P+k);
+ if(K[k]&&K[k].ok){try{await ref.update({m:{[id]:msg}});K[k].sz+=len;return}catch(e){if(!(e&&e.code==="invalid_argument"))throw e;K[k].sz=1e9;return chatPut(db,room,id,msg)}}
+ const tab="chat"+Math.random().toString(36).slice(2,9);
+ for(let i=0;i<40;i++){let r=null;try{r=await ref.acquire({holder:tab,ttlMs:2000})}catch(e){break}if(r&&r.acquired)break;await new Promise(z=>setTimeout(z,150+Math.random()*250))}
+ const g=await ref.get();if(g.exists)await ref.update({m:{[id]:msg}});else await ref.set({k,m:{[id]:msg}});
+ K[k]={ok:1,sz:(K[k]?K[k].sz:0)+len}}
 function chatSub(room){
  const db=window.__db;if(!db||CH.sub[room])return;CH.sub[room]=1;
- const on=s=>{CH.m[room]=s.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(a.ts||0)-(b.ts||0)).slice(-200);chatChanged(room)},bad=e=>{CH.err="Chat is not available right now ("+(e&&e.code||"error")+").";chatChanged(room)};
+ const on=s=>{CH.old[room]=s.docs.map(d=>Object.assign({id:d.id},d.data()));chatMerge(room)},bad=e=>{CH.err="Chat is not available right now ("+(e&&e.code||"error")+").";chatChanged(room)};
+ try{db.collection("chat/"+room+"/p").orderBy("k","desc").limit(3).onSnapshot(s=>{const K=CH.pk[room]||(CH.pk[room]={}),L=[];
+   s.docs.forEach(d=>{const x=d.data()||{},m=x.m||{};let sz=0;for(const id in m){if(!m[id])continue;sz+=JSON.stringify(m[id]).length+id.length;L.push(Object.assign({id},m[id]))}K[d.id]={ok:1,sz}});
+   CH.np[room]=L;chatMerge(room)},bad)}catch(e){bad(e)}
  const plain=()=>{try{db.collection("chat/"+room+"/m").onSnapshot(on,bad)}catch(x){bad(x)}};
  try{db.collection("chat/"+room+"/m").orderBy("ts","desc").limit(200).onSnapshot(on,()=>plain())}catch(e){plain()}
 }
@@ -3008,7 +3213,7 @@ async function chatPost(t,nt){
  const db=window.__db,e=$("chaterr");if(!db){if(e)e.textContent="Shared storage isn’t connected, so messages can’t be sent.";return false}
  t=String(t||"").trim().slice(0,2000);if(!t)return false;
  const ts=Date.now(),id=ts.toString(36)+Math.random().toString(36).slice(2,7);
- try{await db.doc("chat/"+V.room+"/m/"+id).set({t,ts,by:whoName(),who:whoId(),br:ROLE?"":BRID,nt:nt?1:0});
+ try{await chatPut(db,V.room,id,{t,ts,by:whoName(),who:whoId(),br:ROLE?"":BRID,nt:nt?1:0});
   if(isPR(V.room)){const p=prOf(V.room),x=dmInfo(V.room),o=(CH.dmi||[]).find(q=>q.id===V.room)||{};try{await db.doc("dmi/"+V.room).set({ts,b:p.b,rc:p.rc,no:String(x.no||""),n:x.n,s:p.s,sn:x.sender?whoName()+(ROLE?"":" · "+BRN):(o.sn||""),lw:whoId()})}catch(q){}}
   return true}
  catch(x){if(e)e.textContent=x&&x.code==="invalid_argument"?"You can read the chat but not post. Ask the owner for Contributor access.":"Message not sent ("+(x&&x.code||"error")+"). Try again.";return false}}
@@ -3295,7 +3500,7 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
    Each branch keeps its own vehicles (S.veh, shared like the other lists). A vehicle has its VIN, registration number,
    who it is registered to, the licence disk expiry (with the 21-day grace period after it) and km readings.
    The km readings give the average km per day, which works out when the next service is due.
-   Level 1 can add vehicles and log km. Level 2 and up can also edit, record a service and delete.
+   Level 1 can only see the vehicles and log km. Level 2 and up can also add, edit, record a service and delete.
    The Owner panel shows every branch's vehicles. */
 (function(){
  const GRACE=21,SOON=30,KSOON=1000,DSOON=14;
@@ -3320,6 +3525,13 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
   if(gl>=0)return {c:"bad",k:2,o:2,s:"Licence disk expired "+nice(v.disk)+". Grace period ends "+nice(ge)+" ("+(gl===0?"today":pl(gl,"day")+" left")+")",b:"Disk in grace period, "+(gl===0?"last day":pl(gl,"day")+" left")};
   return {c:"bad",k:3,o:1,s:"Licence disk expired "+nice(v.disk)+" and the 21-day grace period ended "+nice(ge)+". Renew it before the vehicle is driven",b:"Disk grace period over"}}
 
+ /* roadworthy: valid, due soon (30 days) or overdue. The 21-day grace period is for the licence disk only. */
+ function rwf(v,t){t=t||today();if(!isD(v.rw))return {c:"mu",k:0,o:9,s:"No roadworthy date set",b:"No roadworthy date"};
+  const d=dDiff(t,v.rw);
+  if(d>SOON)return {c:"ok",k:0,o:8,s:"Roadworthy due "+nice(v.rw)+" (in "+pl(d,"day")+")",b:"Roadworthy OK"};
+  if(d>=0)return {c:"wa",k:1,o:4,s:(d===0?"Roadworthy due today":"Roadworthy due in "+pl(d,"day"))+" ("+nice(v.rw)+")",b:d===0?"Roadworthy due today":"Roadworthy due in "+pl(d,"day")};
+  return {c:"bad",k:2,o:2,s:"Roadworthy overdue since "+nice(v.rw)+" ("+pl(-d,"day")+" ago)",b:"Roadworthy overdue"}}
+
  /* km readings and service */
  const rd=v=>(v.km||[]).filter(x=>isD(x.d)&&isFinite(+x.km)).slice().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.km-b.km);
  const curKm=v=>{const r=rd(v);return r.length?+r[r.length-1].km:null};
@@ -3340,29 +3552,29 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
   if(dl!=null&&dl<0)return Object.assign(o,{c:"bad",k:2,o:2,s:"Service overdue since "+nice(due),b:"Service overdue"});
   if((left!=null&&left<=KSOON)||(dl!=null&&dl<=DSOON))return Object.assign(o,{c:"wa",k:1,o:5,s:"Service due soon: "+parts.join(", "),b:"Service due soon"});
   return Object.assign(o,{c:"ok",k:0,o:8,s:parts.length?"Next service "+parts.join(", "):"Log km to see the next service",b:"Service OK"})}
- const need=v=>disk(v).k>0||svc(v).k>0;
- const urg=v=>Math.min(disk(v).o,svc(v).o);
+ const need=v=>disk(v).k>0||svc(v).k>0||rwf(v).k>0;
+ const urg=v=>Math.min(disk(v).o,svc(v).o,rwf(v).o);
  const sorted=L=>L.slice().sort((a,b)=>urg(a)-urg(b)||String(a.reg).localeCompare(String(b.reg)));
 
  window.vehBadge=()=>{const n=VL().filter(need).length;return n?" ("+n+")":""};
  window.vehAlert=()=>{const L=sorted(VL().filter(need));if(!L.length)return "";
-  return `<div class="card nt"><div class="ntt" style="margin-bottom:6px">! Vehicles: ${L.length} need${L.length===1?"s":""} attention</div>`+L.map(v=>{const d=disk(v),s=svc(v);return `<div class="h" data-vgo="${esc(v.id)}" style="cursor:pointer"><span><b>${esc(v.reg)}</b> <small class="mu">${esc(desc(v))}</small></span><span style="text-align:right">${d.k?`<span class="${d.c}">${esc(d.b)}</span>`:""}${d.k&&s.k?"<br>":""}${s.k?`<span class="${s.c}">${esc(s.b)}</span>`:""}</span></div>`}).join("")+`</div>`};
+  return `<div class="card nt"><div class="ntt" style="margin-bottom:6px">! Vehicles: ${L.length} need${L.length===1?"s":""} attention</div>`+L.map(v=>{const d=disk(v),s=svc(v),w=rwf(v);return `<div class="h" data-vgo="${esc(v.id)}" style="cursor:pointer"><span><b>${esc(v.reg)}</b> <small class="mu">${esc(desc(v))}</small></span><span style="text-align:right">${d.k?`<span class="${d.c}">${esc(d.b)}</span>`:""}${d.k&&s.k?"<br>":""}${s.k?`<span class="${s.c}">${esc(s.b)}</span>`:""}${w.k&&(d.k||s.k)?"<br>":""}${w.k?`<span class="${w.c}">${esc(w.b)}</span>`:""}</span></div>`}).join("")+`</div>`};
 
  const msg=()=>V.vmsg?`<div class="card nt">${esc(V.vmsg)}</div>`:"";
  const fld=(lab,id,val,ex)=>`<div><label for="${id}">${lab}</label><input id="${id}" value="${esc(val==null?"":val)}" ${ex||""}></div>`;
 
  function list(){const L=sorted(VL()).sort((a,b)=>mine(b)-mine(a));
-  let o=`<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Vehicles <small class="mu" style="font-size:13px">${pl(L.length,"vehicle")} at ${esc(BRN)}</small></h1>${msg()}<button data-vh="add" style="width:100%;margin-bottom:12px">+ Add vehicle</button>`;
-  if(!L.length)o+=`<p class="note">No vehicles yet. Add one with its registration number, VIN, who it is registered to and the licence disk expiry date.</p>`;
-  L.forEach(v=>{const d=disk(v),s=svc(v),c=curKm(v);
-   o+=`<div class="card" data-vgo="${esc(v.id)}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;gap:8px"><span><b style="font-size:18px">${esc(v.reg)}</b>${desc(v)?` <small class="mu">${esc(desc(v))}</small>`:""}<small class="mu" style="display:block">Registered to ${esc(v.own||"–")} · ${c==null?"no km logged":kms(c)}</small><small style="display:block;margin-top:2px">Driver: <b>${esc(v.drv||"none")}</b>${mine(v)?" (you)":""}</small></span><span class="mu">›</span></div><div class="${d.c}" style="font-size:14px;margin-top:6px">${esc(d.s)}</div><div class="${s.c}" style="font-size:14px">${esc(s.s)}</div></div>`});
+  let o=`<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Vehicles <small class="mu" style="font-size:13px">${pl(L.length,"vehicle")} at ${esc(BRN)}</small></h1>${msg()}${LV>=2?`<button data-vh="add" style="width:100%;margin-bottom:12px">+ Add vehicle</button>`:""}`;
+  if(!L.length)o+=`<p class="note">No vehicles yet.${LV>=2?" Add one with its registration number, VIN, who it is registered to and the licence disk expiry date.":" A Level 2 login adds vehicles."}</p>`;
+  L.forEach(v=>{const d=disk(v),s=svc(v),w=rwf(v),c=curKm(v);
+   o+=`<div class="card" data-vgo="${esc(v.id)}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;gap:8px"><span><b style="font-size:18px">${esc(v.reg)}</b>${desc(v)?` <small class="mu">${esc(desc(v))}</small>`:""}<small class="mu" style="display:block">Registered to ${esc(v.own||"–")} · ${c==null?"no km logged":kms(c)}</small><small style="display:block;margin-top:2px">Driver: <b>${esc(v.drv||"none")}</b>${mine(v)?" (you)":""}</small></span><span class="mu">›</span></div><div class="${s.c}" style="font-size:14px;margin-top:6px">${esc(s.s)}</div><div class="${w.c}" style="font-size:14px">${esc(w.s)}</div><div class="${d.c}" style="font-size:14px">${esc(d.s)}</div></div>`});
   return o+`<p class="note">The licence disk has a 21-day grace period after it expires. Log the km regularly so the app can work out when the next service is due.</p>`}
 
- function detail(v){const d=disk(v),s=svc(v),c=curKm(v),r=rate(v),L2=LV>=2,R=rd(v);
+ function detail(v){const d=disk(v),s=svc(v),w=rwf(v),c=curKm(v),r=rate(v),L2=LV>=2,R=rd(v);
   const row=(a,b)=>`<div class="h"><span class="mu">${a}</span><span style="text-align:right">${b}</span></div>`;
   let o=`<button class="sec" data-vh="list">← Vehicles</button><h1 style="margin-top:12px">${esc(v.reg)}${desc(v)?` <small class="mu" style="font-size:14px">${esc(desc(v))}</small>`:""}</h1>${msg()}
-  <div class="card"><div class="${d.c}" style="font-weight:600">${esc(d.s)}</div><div class="${s.c}" style="font-weight:600;margin-top:4px">${esc(s.s)}</div></div>
-  <div class="card">${row("Registration number","<b>"+esc(v.reg)+"</b>")}${row("VIN",`<code style="font-size:13px;word-break:break-all">${esc(v.vin||"–")}</code>`)}${v.mk?row("Make and model",esc(v.mk)):""}${row("Registered to",esc(v.own||"–"))}${row("Driver",v.drv?"<b>"+esc(v.drv)+"</b>"+(isD(v.drvD)?` <small class="mu">since ${nice(v.drvD)}</small>`:""):"No driver")}${row("Licence disk expiry",isD(v.disk)?nice(v.disk):"–")}${row("Grace period ends",isD(v.disk)?nice(adDays(v.disk,GRACE)):"–")}${row("Current km",c==null?"–":kms(c))}${row("Average use",r?kms(r)+" a day · about "+kms(r*7)+" a week":"Needs two km readings a week or more apart")}${row("Service every",[+v.svcInt>0?kms(+v.svcInt):"",+v.svcMo>0?pl(+v.svcMo,"month"):""].filter(Boolean).join(" or ")||"–")}${row("Last service",[v.svcKm!==""&&v.svcKm!=null?kms(+v.svcKm):"",isD(v.svcD)?nice(v.svcD):""].filter(Boolean).join(" · ")||"–")}${s.nk!=null?row("Next service at",kms(s.nk)):""}${s.due?row("Next service date",nice(s.due)+(s.dl>=0?" (in "+pl(s.dl,"day")+")":"")):""}</div>
+  <div class="card"><div class="${s.c}" style="font-weight:600">${esc(s.s)}</div><div class="${w.c}" style="font-weight:600;margin-top:4px">${esc(w.s)}</div><div class="${d.c}" style="font-weight:600;margin-top:4px">${esc(d.s)}</div></div>
+  <div class="card">${row("Registration number","<b>"+esc(v.reg)+"</b>")}${row("VIN",`<code style="font-size:13px;word-break:break-all">${esc(v.vin||"–")}</code>`)}${v.mk?row("Make and model",esc(v.mk)):""}${row("Registered to",esc(v.own||"–"))}${row("Driver",v.drv?"<b>"+esc(v.drv)+"</b>"+(isD(v.drvD)?` <small class="mu">since ${nice(v.drvD)}</small>`:""):"No driver")}${row("Licence disk expiry",isD(v.disk)?nice(v.disk):"–")}${row("Grace period ends",isD(v.disk)?nice(adDays(v.disk,GRACE)):"–")}${row("Roadworthy due",isD(v.rw)?nice(v.rw):"–")}${row("Current km",c==null?"–":kms(c))}${row("Average use",r?kms(r)+" a day · about "+kms(r*7)+" a week":"Needs two km readings a week or more apart")}${row("Service every",[+v.svcInt>0?kms(+v.svcInt):"",+v.svcMo>0?pl(+v.svcMo,"month"):""].filter(Boolean).join(" or ")||"–")}${row("Last service",[v.svcKm!==""&&v.svcKm!=null?kms(+v.svcKm):"",isD(v.svcD)?nice(v.svcD):""].filter(Boolean).join(" · ")||"–")}${s.nk!=null?row("Next service at",kms(s.nk)):""}${s.due?row("Next service date",nice(s.due)+(s.dl>=0?" (in "+pl(s.dl,"day")+")":"")):""}</div>
   <h2>Log km</h2><div class="card"><div class="grid"><div><label for="vkd">Date</label><input id="vkd" type="date" value="${today()}"></div><div><label for="vkk">Odometer km</label><input id="vkk" inputmode="numeric" placeholder="${c==null?"e.g. 125 400":esc(String(Math.round(c)))}"></div></div><p id="vkerr" class="note bad" style="margin:6px 0 0"></p><button data-vh="logkm" style="width:100%;margin-top:8px">Save km</button></div>`;
   if(L2)o+=`<h2>Record a service</h2><div class="card"><div class="grid"><div><label for="vsvd">Service date</label><input id="vsvd" type="date" value="${today()}"></div><div><label for="vsvk">Km at service</label><input id="vsvk" inputmode="numeric" value="${c==null?"":Math.round(c)}"></div></div><p id="vserr" class="note bad" style="margin:6px 0 0"></p><button data-vh="svc" style="width:100%;margin-top:8px">Save service</button></div>`;
   o+=`<h2>Km history</h2><div class="card">${R.length?[...R].reverse().slice(0,30).map(x=>`<div class="h"><span>${nice(x.d)}${x.by?` <small class="mu">${esc(x.by)}</small>`:""}</span><span>${kms(+x.km)}${L2?` <button class="link" data-vkdel="${esc(String(x.ts))}">✕</button>`:""}</span></div>`).join(""):`<span class="mu">No km logged yet</span>`}</div>`;
@@ -3374,14 +3586,14 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
  function form(v){const ed=!!v;v=v||{svcInt:15000};
   return `<button class="sec" data-vh="${ed?"cancel":"list"}">← ${ed?esc(v.reg):"Vehicles"}</button><h1 style="margin-top:12px">${ed?"Edit vehicle":"Add vehicle"}</h1>
   <div class="card"><div class="grid">${fld("Registration number","vreg",v.reg,'autocapitalize="characters" placeholder="e.g. CA 123-456"')}${fld("VIN number","vvin",v.vin,'autocapitalize="characters" maxlength="20" placeholder="17 letters and numbers"')}${fld("Make and model (optional)","vmk",v.mk,'placeholder="e.g. Toyota Hilux 2.4"')}${fld("Registered to","vown",v.own,'placeholder="Person or company"')}<div><label for="vdrv">Driver (from Employees)</label><select id="vdrv">${drvOpts(v.drv||"")}</select></div>
-  <div><label for="vdisk">Licence disk expiry date</label><input id="vdisk" type="date" value="${esc(v.disk||"")}"></div>${ed?"":fld("Current km (odometer)","vkm","",'inputmode="numeric" placeholder="e.g. 125 400"')}</div>
+  <div><label for="vdisk">Licence disk expiry date</label><input id="vdisk" type="date" value="${esc(v.disk||"")}"></div><div><label for="vrw">Roadworthy due date (optional)</label><input id="vrw" type="date" value="${esc(v.rw||"")}"></div>${ed?"":fld("Current km (odometer)","vkm","",'inputmode="numeric" placeholder="e.g. 125 400"')}</div>
   <p class="note">After the licence disk expires there is a 21-day grace period to renew it. The app warns 30 days before expiry.</p></div>
   <h2>Service</h2><div class="card"><div class="grid">${fld("Service every (km)","vint",v.svcInt||"",'inputmode="numeric" placeholder="e.g. 15000"')}${fld("Or every (months, optional)","vmo",v.svcMo||"",'inputmode="numeric" placeholder="e.g. 12"')}${fld("Km at last service","vskm",v.svcKm==null?"":v.svcKm,'inputmode="numeric" placeholder="e.g. 120 000"')}<div><label for="vsd">Last service date</label><input id="vsd" type="date" value="${esc(v.svcD||"")}"></div></div>
   <p class="note">The next service is at the last service km plus the interval. The app uses the km logged to estimate the date it will be reached. If you also set months, the earlier date counts.</p></div>
   <p id="vherr" class="note bad"></p><div class="bar"><button data-vh="save" style="flex:1">${ed?"Save changes":"Add vehicle"}</button><button class="sec" data-vh="${ed?"cancel":"list"}">Cancel</button></div>`}
 
  window.vehv=function(){const L=VL();
-  if(V.vmode==="add")return form(null);
+  if(V.vmode==="add"&&LV>=2)return form(null);
   const v=V.vid&&L.find(x=>x.id===V.vid);
   if(V.vmode==="edit"&&v&&LV>=2)return form(v);
   V.vmode="";if(v)return detail(v);V.vid=null;return list()};
@@ -3389,7 +3601,8 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
  const go=(vid,mode,m)=>{V.view="veh";V.vid=vid||null;V.vmode=mode||"";V.vmsg=m||"";render();scrollTo(0,0)};
  const err=(id,t)=>{const e=$(id);if(e)e.textContent=t;return false};
  function saveForm(){const L=VL(),ed=V.vmode==="edit"?L.find(x=>x.id===V.vid):null;
-  const reg=$("vreg").value.trim().toUpperCase().replace(/\s+/g," "),vin=$("vvin").value.replace(/[\s-]/g,"").toUpperCase(),mk=$("vmk").value.trim(),own=$("vown").value.trim(),dk=$("vdisk").value;
+  if(LV<2)return err("vherr","Adding or editing a vehicle needs a Level 2 login.");
+  const reg=$("vreg").value.trim().toUpperCase().replace(/\s+/g," "),vin=$("vvin").value.replace(/[\s-]/g,"").toUpperCase(),mk=$("vmk").value.trim(),own=$("vown").value.trim(),dk=$("vdisk").value,rw=$("vrw")?$("vrw").value:"";
   const iv=$("vint").value.trim(),mo=$("vmo").value.trim(),sk=$("vskm").value.trim(),sd=$("vsd").value,k0=$("vkm")?$("vkm").value.trim():"";
   const nk=x=>x.replace(/[\s-]/g,"").toUpperCase();
   if(!reg)return err("vherr","Enter the registration number.");
@@ -3397,6 +3610,7 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
   if(!/^[A-Z0-9]+$/.test(vin))return err("vherr","The VIN can only have letters and numbers.");
   if(!own)return err("vherr","Enter who the vehicle is registered to.");
   if(!isD(dk))return err("vherr","Choose the licence disk expiry date.");
+  if(rw&&!isD(rw))return err("vherr","Check the roadworthy due date.");
   if(L.some(x=>x!==ed&&nk(x.reg||"")===nk(reg)))return err("vherr","A vehicle with registration "+reg+" is already in the list.");
   if(L.some(x=>x!==ed&&x.vin===vin))return err("vherr","A vehicle with this VIN is already in the list.");
   const n=(s,lab)=>{if(!s)return "";const v=kmNum(s);return v>=0?Math.round(v):NaN};
@@ -3405,7 +3619,7 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
   if(sd&&!isD(sd))return err("vherr","Check the last service date.");
   const rec=ed||{id:"vh"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),km:[],svc:[],ts:Date.now(),by:who()};
   const drv=$("vdrv")?$("vdrv").value:(rec.drv||"");if(drv!==(rec.drv||""))rec.drvD=drv?today():"";
-  Object.assign(rec,{reg,vin,mk,own,drv,disk:dk,svcInt:ivn,svcMo:mon,svcKm:skn,svcD:sd||""});
+  Object.assign(rec,{reg,vin,mk,own,drv,disk:dk,rw:rw||"",svcInt:ivn,svcMo:mon,svcKm:skn,svcD:sd||""});
   if(!ed&&k0n!=="")rec.km.push({d:today(),km:k0n,by:who(),ts:Date.now()});
   if(!ed)L.push(rec);else{const i=L.indexOf(ed);L[i]=Object.assign({},rec)}
   save();go(rec.id,"",ed?"Vehicle updated.":"Vehicle "+reg+" added."+(vin.length!==17?" Note: the VIN has "+vin.length+" characters. Most VINs have 17, so check it.":""))}
@@ -3433,7 +3647,7 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
   if(t.dataset.vkdel&&v&&LV>=2){const ts=t.dataset.vkdel;askOk("Delete this km reading?",()=>{rep(v,Object.assign({},v,{km:(v.km||[]).filter(x=>String(x.ts)!==ts)}));save();go(v.id,"","Km reading deleted.")});return}
   const a=t.dataset.vh;if(!a)return;
   if(a==="list")return go(null);
-  if(a==="add")return go(null,"add");
+  if(a==="add")return LV>=2?go(null,"add"):go(null,"","Adding a vehicle needs a Level 2 login.");
   if(a==="cancel")return go(V.vid);
   if(a==="save")return saveForm();
   if(!v)return;
@@ -3454,7 +3668,7 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
   o+=G.map(g=>{const b=g.b,op=!!(V.vo||{})[b.id],nm=esc(b.n.replace(/ \(.*\)/,""));
    const sm=g.err?"Could not load ("+esc(g.err)+")":g.wait?"Loading…":!g.L.length?"No vehicles yet":pl(g.L.length,"vehicle")+(g.n?" · "+g.n+" need"+(g.n===1?"s":"")+" attention":" · all in order");
    return `<details class="alg" data-vk="${b.id}"${op?" open":""}><summary><span class="cpi">${BRC[b.id]}</span><span class="aln"><b>${esc(b.n)}</b><small>${sm}</small></span><i class="alc ${g.err?"skc":g.n?"skc":g.L&&g.L.length?"sko2":"skx"}">${g.err?"!":g.wait?"…":g.n||(g.L.length?"✓":"–")}</i></summary>
-   ${(g.S||[]).map(v=>{const d=disk(v),s=svc(v),c=curKm(v);return `<div class="ali" data-vown="${b.id}|${esc(v.id)}" style="cursor:pointer"><span><b>${esc(v.reg)}${desc(v)?` <small style="display:inline">${esc(desc(v))}</small>`:""}</b><small>Registered to ${esc(v.own||"–")} · Driver ${esc(v.drv||"none")} · VIN ${esc(v.vin||"–")}${c!=null?" · "+kms(c):""}</small><small class="${cl(d.c)}">${esc(d.s)}</small><small class="${cl(s.c)}">${esc(s.s)}</small></span><i class="${cl(urg(v)<=2?"bad":urg(v)<=5?"wa":"ok")}">${need(v)?"Check":"OK"}</i></div>`}).join("")}
+   ${(g.S||[]).map(v=>{const d=disk(v),s=svc(v),w=rwf(v),c=curKm(v);return `<div class="ali" data-vown="${b.id}|${esc(v.id)}" style="cursor:pointer"><span><b>${esc(v.reg)}${desc(v)?` <small style="display:inline">${esc(desc(v))}</small>`:""}</b><small>Registered to ${esc(v.own||"–")} · Driver ${esc(v.drv||"none")} · VIN ${esc(v.vin||"–")}${c!=null?" · "+kms(c):""}</small><small class="${cl(d.c)}">${esc(d.s)}</small><small class="${cl(s.c)}">${esc(s.s)}</small><small class="${cl(w.c)}">${esc(w.s)}</small></span><i class="${cl(urg(v)<=2?"bad":urg(v)<=5?"wa":"ok")}">${need(v)?"Check":"OK"}</i></div>`}).join("")}
    ${g.err?`<p class="cpn" style="padding:10px 12px">This branch could not be read just now. <button class="link" data-lretry="${b.id}" style="color:var(--act);font-weight:600">Try again</button></p>`:`<div class="alf"><button class="sec" data-obr="${b.id}" data-ov="veh">Open ${nm} vehicles</button></div>`}</details>`}).join("");
   return o};
  document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-obr][data-ov=veh]");if(t){V.vid=null;V.vmode="";V.vmsg=""}},true);
