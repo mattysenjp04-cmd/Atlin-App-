@@ -2627,13 +2627,13 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
  async function dropOld(qs){const L=qs.filter(q=>old.has(q));
   for(let i=0;i<L.length;i+=16)await Promise.all(L.slice(i,i+16).map(async q=>{try{await db.doc(old.get(q)).delete();old.delete(q)}catch(e){}}));
   }
- /* While the move is new, phones still on the old version keep reading the old copy, so it is kept in step and removed after 2 hours.
+ /* While the move is new, phones still on the old version keep reading the old copy, so it is kept in step and removed after 3 days (also a safety copy).
     meta/mig: {copied: time} once every record is in a pack, then {done: 1, at: time} once the old copy is gone. */
  async function syncOld(items){const L=items.filter(([q])=>old.has(q));if(!L.length)return;
   if(mig&&mig.done)return dropOld(L.map(x=>x[0]));
   for(const [q] of L){const t=srv.get(q);if(t==null){await dropOld([q]);continue}if(oldT.get(q)===t)continue;
    try{await db.doc(old.get(q)).set(JSON.parse(t));oldT.set(q,t)}catch(e){}}}
- const GRACE=window.__migGrace!=null?+window.__migGrace:2*3600e3;let migT=null;
+ const GRACE=window.__migGrace!=null?+window.__migGrace:3*864e5;let migT=null;
  async function migStep(){if(!oldDone||migBusy||!db||ro||(mig&&mig.done))return;migBusy=true;
   try{const setM=async m=>{await db.doc(DBP+"meta/mig").set(m);mig=m};
    if(!old.size)return await setM({done:1,at:Date.now()});
