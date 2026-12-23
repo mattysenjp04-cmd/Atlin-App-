@@ -1462,7 +1462,7 @@ function dStat(d){
  if(d.due&&d.due<today())return "Overdue";
  return dPaid(d)>0?"Partially paid":"Sent";
 }
-const nextNo=async(type,wait)=>{const c=AC().cfg,q=type==="quote";let n=+(q?c.nQt:c.nInv)||1;if(window.__claimNo){const r=await window.__claimNo(q?"qt":"inv",n,wait);if(r!=null)n=r}if(q)c.nQt=Math.max(+c.nQt||1,n+1);else c.nInv=Math.max(+c.nInv||1,n+1);return (q?c.qtPre:c.invPre)+String(n).padStart(4,"0")};
+const nextNo=async(type,wait,tag)=>{const c=AC().cfg,q=type==="quote";let n=+(q?c.nQt:c.nInv)||1;if(window.__claimNo){const r=await window.__claimNo(q?"qt":"inv",n,wait,tag);if(r!=null)n=r}if(q)c.nQt=Math.max(+c.nQt||1,n+1);else c.nInv=Math.max(+c.nInv||1,n+1);return (q?c.qtPre:c.invPre)+String(n).padStart(4,"0")};
 const QMSG=k=>"Someone else is getting "+(k==="quote"?"a quotation":"an invoice")+" number right now. Yours is queued and gets the next number in 2 seconds…";
 const addDays=(s,n)=>adDays(s,n);
 /* ---------- chart of accounts + journal (double entry, every report derives from this) ---------- */
@@ -1716,6 +1716,7 @@ VIEW.dash=()=>{
  <div class="card"><h2>Recent transactions</h2><div class="tw"><table class="t"><tbody>${J.map(j=>{const v=amt(j);return `<tr><td>${j.d}<div class="note">${kinds[j.k]} ${E(j.ref)}</div></td><td class="r ${cls(v)}">${Rf(v)}</td></tr>`}).join("")||`<tr><td class="em">No transactions yet</td></tr>`}</tbody></table></div></div></div>`;
 };
 /* ---------- customers ---------- */
+const slipRetOpen=d=>!!(d&&d.type==="invoice"&&d.slipRet&&!d.slipRet.ok&&d.status!=="Cancelled");
 const custInv=id=>AC().docs.filter(d=>d.type==="invoice"&&d.cust===id&&dStat(d)!=="Draft"&&dStat(d)!=="Cancelled");
 const custBal=id=>r2(custInv(id).reduce((s,d)=>s+dBal(d),0));
 const custFields=[{k:"name",l:"Customer name",r:1},{k:"contact",l:"Contact person"},{k:"email",l:"Email",t:"email"},{k:"phone",l:"Phone"},{k:"vat",l:"VAT number"},{k:"terms",l:"Payment terms (days)",t:"number"},{k:"address",l:"Address",t:"textarea"},{k:"notes",l:"Notes",t:"textarea"}];
@@ -1752,11 +1753,12 @@ VIEW.inv=()=>{
  const a=AC();if(A.ed)return docEditorHtml();if(A.sub){const d=a.docs.find(x=>x.id===A.sub);if(!d)A.sub=null;else return docDetail(d)}
  const tab=A.tab.inv||"invoice",L=a.docs.filter(d=>d.type===tab),open=L.filter(d=>["Sent","Partially paid","Overdue"].includes(dStat(d))).reduce((s,d)=>s+dBal(d),0);
  const sts=tab==="quote"?["Draft","Sent","Accepted","Declined","Converted"]:["Draft","Sent","Partially paid","Paid","Overdue","Cancelled"];
- const pdr=a.docs.filter(d=>d.pick&&d.status==="Draft").length;return (pdr?`<div class="warn">${pdr} draft invoice${pdr>1?"s":""} created from completed picking orders. Check the prices, then mark ${pdr>1?"them":"it"} as sent.</div>`:"")+`<div class="tabs">${[["invoice","Invoices"],["quote","Quotations"]].map(x=>`<button class="${tab===x[0]?"on":""}" data-ax="itab" data-ai="${x[0]}">${x[1]}</button>`).join("")}</div><div class="bar">${bt(tab==="quote"?"New quotation":"New invoice","dnew",tab,"","plus")}${tab==="invoice"?`<span class="note">Outstanding: <b>${Rf(open)}</b></span>`:""}</div>`+tbl("docs-"+tab,[{h:"Number",s:d=>d.no,f:d=>`<b>${E(d.no)}</b>`},{h:"Date",s:d=>d.date},{h:tab==="quote"?"Valid until":"Due",s:d=>d.due||""},{h:"Customer",s:d=>custName(d.cust)},{h:"Total",a:"r",s:d=>docTotals(d).total,f:d=>Rf(docTotals(d).total)},{h:"Balance",a:"r",s:d=>tab==="quote"?0:dBal(d),f:d=>tab==="quote"?"":Rf(dBal(d))},{h:"Status",s:d=>dStat(d),f:d=>bdg(dStat(d))}],L.sort((x,y)=>x.date<y.date?1:-1),{row:["docopen",d=>d.id],filters:[{k:"st",l:"All statuses",opts:sts,fn:d=>dStat(d)}]});
+ const pdr=a.docs.filter(d=>d.pick&&d.status==="Draft").length,prt=a.docs.filter(slipRetOpen);return (prt.length?`<div class="warn">${prt.length===1?"Invoice":"Invoices"} ${prt.map(d=>E(d.no)).join(", ")} ${prt.length===1?"was":"were"} sent, but the picking slip came back. Open ${prt.length===1?"it":"each one"} to cancel it, or credit the client and mark it as dealt with.</div>`:"")+(pdr?`<div class="warn">${pdr} draft invoice${pdr>1?"s":""} created from completed picking orders. Check the prices, then mark ${pdr>1?"them":"it"} as sent.</div>`:"")+`<div class="tabs">${[["invoice","Invoices"],["quote","Quotations"]].map(x=>`<button class="${tab===x[0]?"on":""}" data-ax="itab" data-ai="${x[0]}">${x[1]}</button>`).join("")}</div><div class="bar">${bt(tab==="quote"?"New quotation":"New invoice","dnew",tab,"","plus")}${tab==="invoice"?`<span class="note">Outstanding: <b>${Rf(open)}</b></span>`:""}</div>`+tbl("docs-"+tab,[{h:"Number",s:d=>d.no,f:d=>`<b>${E(d.no)}</b>`},{h:"Date",s:d=>d.date},{h:tab==="quote"?"Valid until":"Due",s:d=>d.due||""},{h:"Customer",s:d=>custName(d.cust)},{h:"Total",a:"r",s:d=>docTotals(d).total,f:d=>Rf(docTotals(d).total)},{h:"Balance",a:"r",s:d=>tab==="quote"?0:dBal(d),f:d=>tab==="quote"?"":Rf(dBal(d))},{h:"Status",s:d=>dStat(d),f:d=>bdg(dStat(d))}],L.sort((x,y)=>x.date<y.date?1:-1),{row:["docopen",d=>d.id],filters:[{k:"st",l:"All statuses",opts:sts,fn:d=>dStat(d)}]});
 };
 function docDetail(d){
  const a=AC(),t=docTotals(d),s=dStat(d),isQ=d.type==="quote",c=a.cust.find(x=>x.id===d.cust)||{};
  const B=[bt("Back","dback","","s","back")];
+ if(slipRetOpen(d))B.push(bt("Mark as dealt with","dretok",d.id,"s","check"));
  if(d.status==="Draft")B.push(bt("Edit","dedit",d.id,"s","edit"),bt(isQ?"Mark as sent":"Mark as sent","dsent",d.id,"","check"));
  if(isQ&&d.status==="Sent")B.push(bt("Accepted","qst",d.id+"|Accepted","s"),bt("Declined","qst",d.id+"|Declined","s"));
  if(isQ&&d.status!=="Converted"&&d.status!=="Declined")B.push(bt("Convert to invoice","qconv",d.id,"","inv"));
@@ -1764,7 +1766,7 @@ function docDetail(d){
  B.push(bt("PDF","dpdf",d.id,"s","dl"),bt("Email","dmail",d.id,"s","mail"));
  if(!isQ&&!["Draft","Cancelled"].includes(d.status)&&!(d.pay||[]).length)B.push(bt("Cancel invoice","dcancel",d.id,"d"));
  if(d.status==="Draft"||isQ)B.push(bt("Delete","ddel",d.id,"d","trash"));
- return `<div class="bar">${B.join("")}</div><div class="card"><div class="bar"><h2 style="margin:0">${isQ?"Quotation":"Tax invoice"} ${E(d.no)}</h2>${bdg(s)}${d.convTo?`<span class="note">Converted to ${E(d.convTo)}</span>`:""}${d.from?`<span class="note">From quotation ${E(d.from)}</span>`:""}</div><div class="gr"><div><div class="kl">Customer</div><b>${E(c.name||"(deleted)")}</b><div class="note">${E(c.email||"")}</div></div><div><div class="kl">Date</div>${d.date}</div><div><div class="kl">${isQ?"Valid until":"Due"}</div>${d.due||"–"}</div></div>
+ return `<div class="bar">${B.join("")}</div><div class="card"><div class="bar"><h2 style="margin:0">${isQ?"Quotation":"Tax invoice"} ${E(d.no)}</h2>${bdg(s)}${d.convTo?`<span class="note">Converted to ${E(d.convTo)}</span>`:""}${d.from?`<span class="note">From quotation ${E(d.from)}</span>`:""}</div>${slipRetOpen(d)?`<div class="warn">The picking slip for this invoice was returned on ${E(d.slipRet.d)} by ${E(d.slipRet.by)}, after the invoice was sent. Cancel the invoice, or credit the client${d.sx?" (it was already exported to Sage, so do it there too)":""} and mark it as dealt with.</div>`:""}${(d.lines||[]).some(l=>l.kgq&&!(+l.price))?`<div class="warn">A line is in kg at R0 because its product has no KG per unit. Enter the price per kg before sending.</div>`:""}<div class="gr"><div><div class="kl">Customer</div><b>${E(c.name||"(deleted)")}</b><div class="note">${E(c.email||"")}</div></div><div><div class="kl">Date</div>${d.date}</div><div><div class="kl">${isQ?"Valid until":"Due"}</div>${d.due||"–"}</div></div>
  <h3>Lines</h3><div class="tw"><table class="t"><thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Disc %</th><th>VAT</th><th class="r">Net</th></tr></thead><tbody>${d.lines.map(l=>`<tr><td>${E(l.desc)}</td><td class="r">${l.qty}</td><td class="r">${Rf(l.price)}</td><td class="r">${l.disc||0}</td><td>${l.vat}</td><td class="r">${Rf((+l.qty||0)*(+l.price||0)*(1-(+l.disc||0)/100)*(1-(+d.disc||0)/100))}</td></tr>`).join("")}</tbody></table></div>
  <div class="g2"><div>${d.notes?`<div class="kl">Notes</div><pre>${E(d.notes)}</pre>`:""}</div><div>${totHtml(t)}${isQ?"":`<table class="t"><tbody><tr><td>Paid</td><td class="r">${Rf(dPaid(d))}</td></tr></tbody><tfoot><tr><td>Balance due</td><td class="r">${Rf(dBal(d))}</td></tr></tfoot></table>`}</div></div>
  ${!isQ&&(d.pay||[]).length?`<h3>Payments</h3><div class="tw"><table class="t"><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class="r">Amount</th><th></th></tr></thead><tbody>${d.pay.map((p,i)=>`<tr><td>${p.date}</td><td>${E(p.method||"")}</td><td>${E(p.ref||"")}</td><td class="r">${Rf(p.amt)}</td><td><button class="bt s" data-ax="payrem" data-ai="${d.id}|${i}" aria-label="Remove payment">${ic("trash",14)}</button></td></tr>`).join("")}</tbody></table></div>`:""}</div>`;
@@ -1945,7 +1947,8 @@ function ACT(n,i,el){
   d.lines=L.map(l=>({desc:l.desc,qty:+l.qty,price:+l.price||0,disc:+l.disc||0,vat:l.vat}));d.disc=+d.disc||0;if(i==="sent")d.status="Sent";
   if(d.id){const o=dd(d.id);Object.assign(o,d);sgDirty(o,(o.type==="quote"?"Quotation ":"Invoice ")+o.no);A.sub=d.id;A.ed=null;done();return}
   A.busy=true;A.edErr="";(async()=>{let w=false;const no=await nextNo(d.type,()=>{w=true;A.msg=QMSG(d.type);accRender()});d.id=aid();d.no=no;a.docs.push(d);aud("Created "+d.type+" "+d.no);if(w)A.msg=(d.type==="quote"?"Quotation ":"Invoice ")+no+" saved after waiting in the queue.";A.busy=false;A.sub=d.id;A.ed=null;done()})();return}
- case"dsent":{const d=dd(i);d.status="Sent";aud("Marked "+d.no+" sent");done();return}
+ case"dsent":{const d=dd(i),z=(d.lines||[]).filter(l=>l.kgq&&!(+l.price)).length,go=()=>{d.status="Sent";aud("Marked "+d.no+" sent")};if(z){confirmM(z+" line"+(z>1?"s are":" is")+" in kg at R0 because the product has no KG per unit. Mark "+d.no+" as sent anyway?",go,"Mark as sent");return}go();done();return}
+ case"dretok":{const d=dd(i);if(d&&d.slipRet){d.slipRet.ok=today();aud("Marked returned-slip invoice "+d.no+" as dealt with")}done();return}
  case"qst":{const[id,s]=i.split("|");dd(id).status=s;done();return}
  case"qconv":{if(A.busy)return;const q=dd(i);if(q.status==="Converted")return;A.busy=true;(async()=>{let w=false;const no=await nextNo("invoice",()=>{w=true;A.msg=QMSG("invoice");accRender()});const inv={...cloneD(q),id:aid(),type:"invoice",no,date:today(),due:adDays(today(),+a.cfg.terms||30),status:"Draft",from:q.no,pay:[],convTo:undefined};delete inv.convTo;a.docs.push(inv);q.status="Converted";q.convTo=inv.no;aud("Converted "+q.no+" to "+inv.no);if(w)A.msg="Invoice "+no+" saved after waiting in the queue.";A.busy=false;A.tab.inv="invoice";A.sub=inv.id;done()})();return}
  case"dpay":{const d=dd(i);openM("Record payment for "+d.no,[{k:"date",l:"Date",t:"date",r:1},{k:"amt",l:"Amount",t:"number",r:1},{k:"method",l:"Method",t:"select",o:["EFT","Cash","Card","Cheque","Other"]},{k:"ref",l:"Reference"}],{date:today(),amt:dBal(d),method:"EFT"},v=>{if(!v.date||!(+v.amt>0))return "Enter the date and a positive amount.";if(+v.amt>dBal(d)+0.005)return "The payment is more than the balance of "+Rf(dBal(d))+".";d.pay=d.pay||[];d.pay.push({date:v.date,amt:r2(v.amt),method:v.method,ref:v.ref||""});aud("Payment "+Rf(v.amt)+" on "+d.no)});return}
@@ -2074,16 +2077,31 @@ function pkqcv(){
  <div class="grid" style="margin-top:10px"><div><label>Batch number (goes on the picking list)</label><input id="qbn" type="text" autocomplete="off" value="${esc(q.bn||"")}"></div><div><label>Expiry date</label><input id="qex" type="date" value="${esc(q.exp||"")}"></div></div>
  <button id="savepkqc" style="width:100%;margin-top:10px">Save QC and send to the picking list</button><p id="qerr" class="note bad"></p></div>`;
 }
+/* One draft invoice per picking slip. Its id is fixed by the slip, and its number is claimed once per slip,
+   so a slip completed on two phones at the same moment still makes one invoice. */
+const pickDoc=p=>AC().docs.find(x=>x.type==="invoice"&&x.pick===p.id&&x.status!=="Cancelled");
 async function pickToAcc(p,wait){
+ const did="pk-"+p.id,link=d=>{p.acc=p.acc||{doc:d.id,no:d.no,at:d.date};p.sage=p.sage||{at:today()};return d};
+ {const ex=pickDoc(p);if(ex)return link(ex)}
  const a=AC();let c=a.cust.find(x=>x.name.trim().toLowerCase()===p.client.trim().toLowerCase());
  if(!c){c={id:aid(),name:p.client.trim(),terms:a.cfg.terms};a.cust.push(c)}
- let miss=0;
- const lines=p.lines.map(l=>{const it=S.items.find(i=>i.id===l.pid),m=a.items[l.pid]||{},kp=+(it&&it.kg)||0,price=+m.price||0;if(!price)miss++;
-  return {desc:(it?it.n:"Product")+(l.desc?" - "+l.desc:"")+" ("+fmt(l.kg)+" kg"+(l.bn?", batch "+l.bn:"")+(l.exp?", expires "+l.exp:"")+")",qty:kp>0?r2(l.kg/kp):l.kg,price,disc:0,vat:"S"}});
- const no=await nextNo("invoice",wait);
- const d={id:aid(),type:"invoice",no,date:today(),due:adDays(today(),+c.terms||+a.cfg.terms||30),cust:c.id,status:"Draft",disc:0,notes:"From picking slip of "+p.d+" for "+p.client+". Picked and completed by "+p.doneBy+"."+(miss?" "+miss+" line"+(miss>1?"s have":" has")+" no selling price in Inventory: check the prices before sending.":""),lines,pay:[],pick:p.id};
- a.docs.push(d);p.acc={doc:d.id,no:d.no,at:today()};p.sage={at:today()};aud("Picking order for "+p.client+" sent to Accounting as draft "+d.no+" and queued for Sage");return d;
+ let miss=0,nokp=0;
+ const lines=p.lines.map(l=>{const it=S.items.find(i=>i.id===l.pid),m=a.items[l.pid]||{},kp=+(it&&it.kg)||0,price=+m.price||0,kg=+l.kg||0,tail=(l.bn?", batch "+l.bn:"")+(l.exp?", expires "+l.exp:"");
+  /* The selling price is per unit. Without KG per unit the kg can't be turned into units, so the line is
+     in kg at R0 for someone to price, instead of charging the unit price on every kg. */
+  if(!(kp>0)){nokp++;return {desc:(it?it.n:"Product")+(l.desc?" - "+l.desc:"")+" ("+fmt(kg)+" kg"+tail+"). Quantity is in kg because the product has no KG per unit: enter the price per kg",qty:r2(kg),price:0,disc:0,vat:"S",kgq:true}}
+  if(!price)miss++;
+  return {desc:(it?it.n:"Product")+(l.desc?" - "+l.desc:"")+" ("+fmt(kg)+" kg"+tail+")",qty:r2(kg/kp),price,disc:0,vat:"S"}});
+ const no=await nextNo("invoice",wait,did);
+ {const ex=pickDoc(p);if(ex)return link(ex)}/* another phone finished this slip's invoice while we waited for the number */
+ const d={id:did,type:"invoice",no,date:today(),due:adDays(today(),+c.terms||+a.cfg.terms||30),cust:c.id,status:"Draft",disc:0,notes:"From picking slip of "+p.d+" for "+p.client+". Picked and completed by "+p.doneBy+"."+(miss?" "+miss+" line"+(miss>1?"s have":" has")+" no selling price in Inventory: check the prices before sending.":"")+(nokp?" "+nokp+" line"+(nokp>1?"s are":" is")+" in kg at R0 because the product has no KG per unit: enter the price per kg before sending.":""),lines,pay:[],pick:p.id};
+ const a2=AC();a2.docs=a2.docs||[];a2.docs.push(d);p.acc={doc:d.id,no:d.no,at:today()};p.sage={at:today()};aud("Picking order for "+p.client+" sent to Accounting as draft "+d.no+" and queued for Sage");return d;
 }
+/* A returned slip: a draft invoice is cancelled; a sent one is flagged in Accounting so the client isn't left billed. */
+function pickRetAcc(p,nm){if(!p.acc)return null;const dc=(S.acc&&S.acc.docs||[]).find(x=>x.id===p.acc.doc);if(!dc)return null;
+ if(dc.status==="Draft"){dc.status="Cancelled";dc.notes=(dc.notes||"")+" Cancelled because the picking slip was returned.";return null}
+ if(dc.status==="Cancelled")return null;
+ dc.slipRet={by:nm,d:today()};dc.notes=(dc.notes||"")+" The picking slip was returned on "+today()+" by "+nm+" after this invoice was sent: cancel it or credit the client.";return dc}
 function empv(){return `<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Employees</h1>`+empCard()}
 function empCard(){if(ensureEmp())setTimeout(save,0);const L=actStaff();
  return `<div class="card" id="empcard"><p class="note" style="margin-top:0">Employee names and their 4-digit login numbers. Employees log in under “Employee login” on the PIN screen, get level 1 access, and the app fills in their name for them. Only level 2 and level 3 can add employees or change numbers. Changes save straight away.</p>${L.map(n=>`<div class="h" style="align-items:center;gap:8px"><b style="flex:1">${esc(n)}</b><input data-empno="${esc(n)}" type="text" inputmode="numeric" maxlength="4" value="${esc((S.emp||{})[n]||"")}" aria-label="Employee number for ${esc(n)}" style="width:90px;text-align:center;font-size:18px;letter-spacing:3px;padding:6px"><button class="sec" data-empnew="${esc(n)}" style="padding:6px 10px;font-size:13px">New number</button><button class="link" data-emprm="${esc(n)}" style="color:var(--bad)">Remove</button></div>`).join("")}
@@ -2281,7 +2299,7 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
  else if(id==="pklbtn"){V.view="pickl";V.msg="";render();scrollTo(0,0)}
  else if(id==="backpk"){V.view="pick";V.msg="";render()}
  else if(t.dataset.pdone){const p=(S.pick||[]).find(x=>x.id===t.dataset.pdone),inp=document.querySelector('[data-pcn="'+t.dataset.pdone+'"]'),nm=inp?inp.value.trim():"";
-  if(!p)return;if(!nm){if(inp){inp.placeholder="Enter your name first";inp.focus()}return}
+  if(!p||p.doneBy||p.returned)return;if(!nm){if(inp){inp.placeholder="Enter your name first";inp.focus()}return}
   const nq=p.lines.filter(l=>l.col&&!(l.qc&&l.qc.ok)).length;if(nq){V.pkerr={id:p.id,t:nq+" coloured product"+(nq>1?"s are":" is")+" not QC approved yet. Picking can’t be completed until QC approves "+(nq>1?"them":"it")+"."};render();return}
   const left=p.lines.filter(l=>!l.done).length;if(left){V.pkerr={id:p.id,t:"Tick every product before completing. "+left+" still to pick."};render();return}
   p.doneBy=nm;p.doneAt=today();p.doneTs=Date.now();p.lines.forEach(l=>{l.d=p.doneAt;l.ts=p.doneTs});V.pkerr=null;save();V.msg="Picking list for "+p.client+" completed by "+nm+". Stock taken off. Getting an invoice number…";render();
@@ -2404,7 +2422,7 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
  else if(t.dataset.pret){const p=(S.pick||[]).find(x=>x.id===t.dataset.pret),nm=((document.querySelector('[data-prn="'+t.dataset.pret+'"]')||{}).value||"").trim(),rs=((document.querySelector('[data-prr="'+t.dataset.pret+'"]')||{}).value||"").trim();
   if(!p)return;if(!nm){V.pkerr={id:p.id,t:"Enter the name of who is returning the slip."};render();return}
   if(!t.dataset.sure){t.dataset.sure=1;t.textContent="Tap again to return this slip and put the products back on stock";return}
-  p.returned={by:nm,reason:rs,d:today(),ts:Date.now()};V.pkerr=null;if(p.acc){const dc=(S.acc&&S.acc.docs||[]).find(x=>x.id===p.acc.doc);if(dc&&dc.status==="Draft"){dc.status="Cancelled";dc.notes=(dc.notes||"")+" Cancelled because the picking slip was returned."}}save();V.msg="Picking slip for "+p.client+" returned by "+nm+". The products are back on stock.";render()}
+  p.returned={by:nm,reason:rs,d:today(),ts:Date.now()};V.pkerr=null;const sent=pickRetAcc(p,nm);save();V.msg="Picking slip for "+p.client+" returned by "+nm+". The products are back on stock."+(sent?" Invoice "+sent.no+" was already sent, so it stays open: Accounting shows it so it can be cancelled or credited.":"");render()}
  else if(id==="accbtn"){V.acc=true;render()}
  else if(id==="acc2btn"){accPin()}
  else if(id==="apincancel"){closeModal()}
@@ -2567,10 +2585,10 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
  const fail=e=>{const c=e&&e.code;if(c==="revoked"||c==="not_granted"||c==="capability_disabled"||c==="capability_removed"){state="off";ready=false;db=null}else if(!ready)state="slow";else err="The connection to shared storage stopped. Reload the app to reconnect.";bar()};
  syncPush=push;window.__syncIdle=()=>!busy&&!pend.size;
  const TAB=Math.random().toString(36).slice(2,10)+Date.now().toString(36),slp=ms=>new Promise(r=>setTimeout(r,ms));
- window.__claimNo=async(kind,localN,wait)=>{if(!db||!ready)return null;const ref=db.doc(DBP+"ctr/"+kind);
+ window.__claimNo=async(kind,localN,wait,tag)=>{if(!db||!ready)return null;const ref=db.doc(DBP+"ctr/"+kind),tref=tag&&/^[A-Za-z0-9_-]{1,100}$/.test(tag)?db.doc(DBP+"ctr/"+tag):null;
   await slp(Math.random()*400);let told=false;
   for(let k=0;k<30;k++){let res;try{res=await ref.acquire({holder:TAB,ttlMs:2000})}catch(e){return null}
-   if(res&&res.acquired){try{const s=await ref.get(),n=Math.max(s.exists?+(s.data()||{}).n||0:0,+localN||1);await ref.set({n:n+1});return n}catch(e){return null}}
+   if(res&&res.acquired){try{if(tref){const t=await tref.get(),tn=t.exists?+(t.data()||{}).n||0:0;if(tn>0)return tn}const s=await ref.get(),n=Math.max(s.exists?+(s.data()||{}).n||0:0,+localN||1);await ref.set({n:n+1});if(tref)try{await tref.set({n})}catch(e){}return n}catch(e){return null}}
    if(!told&&wait){told=true;wait()}await slp(2000)}
   return null};
  window.__setNo=(kind,n)=>{if(db&&ready&&+n>0)db.doc(DBP+"ctr/"+kind).set({n:+n}).catch(()=>{})};
