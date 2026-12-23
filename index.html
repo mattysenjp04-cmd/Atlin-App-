@@ -434,7 +434,7 @@ function detail(){
  ${bCard(it)}
  <h2>History</h2><div class="card">`;
  if(!s.h.length)o+=`<span class="mu">No counts yet</span>`;
- [...s.h].reverse().forEach(x=>{o+=`<div class="h"><span>${x.d}</span><span>${x.q} on hand${x.r?" · +"+x.r+" delivered":""}</span><button class="link" data-delc="${x.d}|${x.q}">✕</button></div>`});
+ [...s.h].reverse().forEach(x=>{o+=`<div class="h"><span>${x.d}</span><span>${x.q} on hand${x.r?" · +"+x.r+" delivered":""}</span><button class="link" data-delc="${x.d}|${x.q}" aria-label="Delete this count" title="Delete this count" style="color:var(--bad)">✕</button></div>`});
  o+=`</div><h2>Item</h2><div class="card"><div class="grid"><div><label>Name</label><input id="rn" value="${esc(it.n)}"></div>
  <div><label>Category</label><select id="rc">${S.cats.map(c=>`<option ${c===it.c?"selected":""}>${esc(c)}</option>`).join("")}</select></div></div>
  <button class="link" id="delitem" style="margin-top:8px">Delete this item</button></div>`;
@@ -2492,7 +2492,7 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
   else{it.h=it.h.filter(x=>x.d!==d);it.h.push({d,q,r,ts:Date.now()});if($("cx").value)it.exp=$("cx").value}
   save();render()}
  else if(t.dataset.bfin&&it){const b=it.bt[+t.dataset.bfin];if(b){const res=bSave(it,b.n,0,today(),0);V.bmsg={id:it.id,t:"Batch "+b.n+" finished. Total on hand: "+fmt(res.tot)}}save();render()}
- else if(t.dataset.delc&&it){const[d,q]=t.dataset.delc.split("|");const k=it.h.findIndex(x=>x.d===d&&String(x.q)===q);if(k>=0)it.h.splice(k,1);(it.bt||[]).forEach(b=>{b.h=b.h.filter(x=>x.d!==d);if(b.h.length&&bQ(b)>0)b.done=false});save();render()}
+ else if(t.dataset.delc&&it){const[d,q]=t.dataset.delc.split("|");askOk("Are you sure you want to delete the count of "+q+" on hand from "+d+" for "+it.n+"? This cannot be undone.",()=>{const it2=S.items.find(i=>i.id===it.id)||it,k=it2.h.findIndex(x=>x.d===d&&String(x.q)===q);if(k<0)return;it2.h.splice(k,1);(it2.bt||[]).forEach(b=>{b.h=b.h.filter(x=>x.d!==d);if(b.h.length&&bQ(b)>0)b.done=false});save();render()})}
  else if(id==="delitem"&&it){if(t.dataset.sure){defGone(it.n);S.items=S.items.filter(i=>i!==it);save();V.view="stock";render()}else{t.dataset.sure=1;t.textContent="Tap again to delete "+it.n+" and all its counts";t.style.color="var(--bad)"}}
  else if(id==="additem"){V.view="add";render();scrollTo(0,0)}
  else if(id==="saveitem"){const n=$("an").value.trim();let c=$("ac").value;const err=$("aerr");
@@ -3500,7 +3500,7 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
    Each branch keeps its own vehicles (S.veh, shared like the other lists). A vehicle has its VIN, registration number,
    who it is registered to, the licence disk expiry (with the 21-day grace period after it) and km readings.
    The km readings give the average km per day, which works out when the next service is due.
-   Level 1 can add vehicles and log km. Level 2 and up can also edit, record a service and delete.
+   Level 1 can only see the vehicles and log km. Level 2 and up can also add, edit, record a service and delete.
    The Owner panel shows every branch's vehicles. */
 (function(){
  const GRACE=21,SOON=30,KSOON=1000,DSOON=14;
@@ -3525,6 +3525,13 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
   if(gl>=0)return {c:"bad",k:2,o:2,s:"Licence disk expired "+nice(v.disk)+". Grace period ends "+nice(ge)+" ("+(gl===0?"today":pl(gl,"day")+" left")+")",b:"Disk in grace period, "+(gl===0?"last day":pl(gl,"day")+" left")};
   return {c:"bad",k:3,o:1,s:"Licence disk expired "+nice(v.disk)+" and the 21-day grace period ended "+nice(ge)+". Renew it before the vehicle is driven",b:"Disk grace period over"}}
 
+ /* roadworthy: valid, due soon (30 days) or overdue. The 21-day grace period is for the licence disk only. */
+ function rwf(v,t){t=t||today();if(!isD(v.rw))return {c:"mu",k:0,o:9,s:"No roadworthy date set",b:"No roadworthy date"};
+  const d=dDiff(t,v.rw);
+  if(d>SOON)return {c:"ok",k:0,o:8,s:"Roadworthy due "+nice(v.rw)+" (in "+pl(d,"day")+")",b:"Roadworthy OK"};
+  if(d>=0)return {c:"wa",k:1,o:4,s:(d===0?"Roadworthy due today":"Roadworthy due in "+pl(d,"day"))+" ("+nice(v.rw)+")",b:d===0?"Roadworthy due today":"Roadworthy due in "+pl(d,"day")};
+  return {c:"bad",k:2,o:2,s:"Roadworthy overdue since "+nice(v.rw)+" ("+pl(-d,"day")+" ago)",b:"Roadworthy overdue"}}
+
  /* km readings and service */
  const rd=v=>(v.km||[]).filter(x=>isD(x.d)&&isFinite(+x.km)).slice().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.km-b.km);
  const curKm=v=>{const r=rd(v);return r.length?+r[r.length-1].km:null};
@@ -3545,29 +3552,29 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
   if(dl!=null&&dl<0)return Object.assign(o,{c:"bad",k:2,o:2,s:"Service overdue since "+nice(due),b:"Service overdue"});
   if((left!=null&&left<=KSOON)||(dl!=null&&dl<=DSOON))return Object.assign(o,{c:"wa",k:1,o:5,s:"Service due soon: "+parts.join(", "),b:"Service due soon"});
   return Object.assign(o,{c:"ok",k:0,o:8,s:parts.length?"Next service "+parts.join(", "):"Log km to see the next service",b:"Service OK"})}
- const need=v=>disk(v).k>0||svc(v).k>0;
- const urg=v=>Math.min(disk(v).o,svc(v).o);
+ const need=v=>disk(v).k>0||svc(v).k>0||rwf(v).k>0;
+ const urg=v=>Math.min(disk(v).o,svc(v).o,rwf(v).o);
  const sorted=L=>L.slice().sort((a,b)=>urg(a)-urg(b)||String(a.reg).localeCompare(String(b.reg)));
 
  window.vehBadge=()=>{const n=VL().filter(need).length;return n?" ("+n+")":""};
  window.vehAlert=()=>{const L=sorted(VL().filter(need));if(!L.length)return "";
-  return `<div class="card nt"><div class="ntt" style="margin-bottom:6px">! Vehicles: ${L.length} need${L.length===1?"s":""} attention</div>`+L.map(v=>{const d=disk(v),s=svc(v);return `<div class="h" data-vgo="${esc(v.id)}" style="cursor:pointer"><span><b>${esc(v.reg)}</b> <small class="mu">${esc(desc(v))}</small></span><span style="text-align:right">${d.k?`<span class="${d.c}">${esc(d.b)}</span>`:""}${d.k&&s.k?"<br>":""}${s.k?`<span class="${s.c}">${esc(s.b)}</span>`:""}</span></div>`}).join("")+`</div>`};
+  return `<div class="card nt"><div class="ntt" style="margin-bottom:6px">! Vehicles: ${L.length} need${L.length===1?"s":""} attention</div>`+L.map(v=>{const d=disk(v),s=svc(v),w=rwf(v);return `<div class="h" data-vgo="${esc(v.id)}" style="cursor:pointer"><span><b>${esc(v.reg)}</b> <small class="mu">${esc(desc(v))}</small></span><span style="text-align:right">${d.k?`<span class="${d.c}">${esc(d.b)}</span>`:""}${d.k&&s.k?"<br>":""}${s.k?`<span class="${s.c}">${esc(s.b)}</span>`:""}${w.k&&(d.k||s.k)?"<br>":""}${w.k?`<span class="${w.c}">${esc(w.b)}</span>`:""}</span></div>`}).join("")+`</div>`};
 
  const msg=()=>V.vmsg?`<div class="card nt">${esc(V.vmsg)}</div>`:"";
  const fld=(lab,id,val,ex)=>`<div><label for="${id}">${lab}</label><input id="${id}" value="${esc(val==null?"":val)}" ${ex||""}></div>`;
 
  function list(){const L=sorted(VL()).sort((a,b)=>mine(b)-mine(a));
-  let o=`<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Vehicles <small class="mu" style="font-size:13px">${pl(L.length,"vehicle")} at ${esc(BRN)}</small></h1>${msg()}<button data-vh="add" style="width:100%;margin-bottom:12px">+ Add vehicle</button>`;
-  if(!L.length)o+=`<p class="note">No vehicles yet. Add one with its registration number, VIN, who it is registered to and the licence disk expiry date.</p>`;
-  L.forEach(v=>{const d=disk(v),s=svc(v),c=curKm(v);
-   o+=`<div class="card" data-vgo="${esc(v.id)}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;gap:8px"><span><b style="font-size:18px">${esc(v.reg)}</b>${desc(v)?` <small class="mu">${esc(desc(v))}</small>`:""}<small class="mu" style="display:block">Registered to ${esc(v.own||"–")} · ${c==null?"no km logged":kms(c)}</small><small style="display:block;margin-top:2px">Driver: <b>${esc(v.drv||"none")}</b>${mine(v)?" (you)":""}</small></span><span class="mu">›</span></div><div class="${d.c}" style="font-size:14px;margin-top:6px">${esc(d.s)}</div><div class="${s.c}" style="font-size:14px">${esc(s.s)}</div></div>`});
+  let o=`<button class="sec" id="back">← Home</button><h1 style="margin-top:12px">Vehicles <small class="mu" style="font-size:13px">${pl(L.length,"vehicle")} at ${esc(BRN)}</small></h1>${msg()}${LV>=2?`<button data-vh="add" style="width:100%;margin-bottom:12px">+ Add vehicle</button>`:""}`;
+  if(!L.length)o+=`<p class="note">No vehicles yet.${LV>=2?" Add one with its registration number, VIN, who it is registered to and the licence disk expiry date.":" A Level 2 login adds vehicles."}</p>`;
+  L.forEach(v=>{const d=disk(v),s=svc(v),w=rwf(v),c=curKm(v);
+   o+=`<div class="card" data-vgo="${esc(v.id)}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;gap:8px"><span><b style="font-size:18px">${esc(v.reg)}</b>${desc(v)?` <small class="mu">${esc(desc(v))}</small>`:""}<small class="mu" style="display:block">Registered to ${esc(v.own||"–")} · ${c==null?"no km logged":kms(c)}</small><small style="display:block;margin-top:2px">Driver: <b>${esc(v.drv||"none")}</b>${mine(v)?" (you)":""}</small></span><span class="mu">›</span></div><div class="${s.c}" style="font-size:14px;margin-top:6px">${esc(s.s)}</div><div class="${w.c}" style="font-size:14px">${esc(w.s)}</div><div class="${d.c}" style="font-size:14px">${esc(d.s)}</div></div>`});
   return o+`<p class="note">The licence disk has a 21-day grace period after it expires. Log the km regularly so the app can work out when the next service is due.</p>`}
 
- function detail(v){const d=disk(v),s=svc(v),c=curKm(v),r=rate(v),L2=LV>=2,R=rd(v);
+ function detail(v){const d=disk(v),s=svc(v),w=rwf(v),c=curKm(v),r=rate(v),L2=LV>=2,R=rd(v);
   const row=(a,b)=>`<div class="h"><span class="mu">${a}</span><span style="text-align:right">${b}</span></div>`;
   let o=`<button class="sec" data-vh="list">← Vehicles</button><h1 style="margin-top:12px">${esc(v.reg)}${desc(v)?` <small class="mu" style="font-size:14px">${esc(desc(v))}</small>`:""}</h1>${msg()}
-  <div class="card"><div class="${d.c}" style="font-weight:600">${esc(d.s)}</div><div class="${s.c}" style="font-weight:600;margin-top:4px">${esc(s.s)}</div></div>
-  <div class="card">${row("Registration number","<b>"+esc(v.reg)+"</b>")}${row("VIN",`<code style="font-size:13px;word-break:break-all">${esc(v.vin||"–")}</code>`)}${v.mk?row("Make and model",esc(v.mk)):""}${row("Registered to",esc(v.own||"–"))}${row("Driver",v.drv?"<b>"+esc(v.drv)+"</b>"+(isD(v.drvD)?` <small class="mu">since ${nice(v.drvD)}</small>`:""):"No driver")}${row("Licence disk expiry",isD(v.disk)?nice(v.disk):"–")}${row("Grace period ends",isD(v.disk)?nice(adDays(v.disk,GRACE)):"–")}${row("Current km",c==null?"–":kms(c))}${row("Average use",r?kms(r)+" a day · about "+kms(r*7)+" a week":"Needs two km readings a week or more apart")}${row("Service every",[+v.svcInt>0?kms(+v.svcInt):"",+v.svcMo>0?pl(+v.svcMo,"month"):""].filter(Boolean).join(" or ")||"–")}${row("Last service",[v.svcKm!==""&&v.svcKm!=null?kms(+v.svcKm):"",isD(v.svcD)?nice(v.svcD):""].filter(Boolean).join(" · ")||"–")}${s.nk!=null?row("Next service at",kms(s.nk)):""}${s.due?row("Next service date",nice(s.due)+(s.dl>=0?" (in "+pl(s.dl,"day")+")":"")):""}</div>
+  <div class="card"><div class="${s.c}" style="font-weight:600">${esc(s.s)}</div><div class="${w.c}" style="font-weight:600;margin-top:4px">${esc(w.s)}</div><div class="${d.c}" style="font-weight:600;margin-top:4px">${esc(d.s)}</div></div>
+  <div class="card">${row("Registration number","<b>"+esc(v.reg)+"</b>")}${row("VIN",`<code style="font-size:13px;word-break:break-all">${esc(v.vin||"–")}</code>`)}${v.mk?row("Make and model",esc(v.mk)):""}${row("Registered to",esc(v.own||"–"))}${row("Driver",v.drv?"<b>"+esc(v.drv)+"</b>"+(isD(v.drvD)?` <small class="mu">since ${nice(v.drvD)}</small>`:""):"No driver")}${row("Licence disk expiry",isD(v.disk)?nice(v.disk):"–")}${row("Grace period ends",isD(v.disk)?nice(adDays(v.disk,GRACE)):"–")}${row("Roadworthy due",isD(v.rw)?nice(v.rw):"–")}${row("Current km",c==null?"–":kms(c))}${row("Average use",r?kms(r)+" a day · about "+kms(r*7)+" a week":"Needs two km readings a week or more apart")}${row("Service every",[+v.svcInt>0?kms(+v.svcInt):"",+v.svcMo>0?pl(+v.svcMo,"month"):""].filter(Boolean).join(" or ")||"–")}${row("Last service",[v.svcKm!==""&&v.svcKm!=null?kms(+v.svcKm):"",isD(v.svcD)?nice(v.svcD):""].filter(Boolean).join(" · ")||"–")}${s.nk!=null?row("Next service at",kms(s.nk)):""}${s.due?row("Next service date",nice(s.due)+(s.dl>=0?" (in "+pl(s.dl,"day")+")":"")):""}</div>
   <h2>Log km</h2><div class="card"><div class="grid"><div><label for="vkd">Date</label><input id="vkd" type="date" value="${today()}"></div><div><label for="vkk">Odometer km</label><input id="vkk" inputmode="numeric" placeholder="${c==null?"e.g. 125 400":esc(String(Math.round(c)))}"></div></div><p id="vkerr" class="note bad" style="margin:6px 0 0"></p><button data-vh="logkm" style="width:100%;margin-top:8px">Save km</button></div>`;
   if(L2)o+=`<h2>Record a service</h2><div class="card"><div class="grid"><div><label for="vsvd">Service date</label><input id="vsvd" type="date" value="${today()}"></div><div><label for="vsvk">Km at service</label><input id="vsvk" inputmode="numeric" value="${c==null?"":Math.round(c)}"></div></div><p id="vserr" class="note bad" style="margin:6px 0 0"></p><button data-vh="svc" style="width:100%;margin-top:8px">Save service</button></div>`;
   o+=`<h2>Km history</h2><div class="card">${R.length?[...R].reverse().slice(0,30).map(x=>`<div class="h"><span>${nice(x.d)}${x.by?` <small class="mu">${esc(x.by)}</small>`:""}</span><span>${kms(+x.km)}${L2?` <button class="link" data-vkdel="${esc(String(x.ts))}">✕</button>`:""}</span></div>`).join(""):`<span class="mu">No km logged yet</span>`}</div>`;
@@ -3579,14 +3586,14 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
  function form(v){const ed=!!v;v=v||{svcInt:15000};
   return `<button class="sec" data-vh="${ed?"cancel":"list"}">← ${ed?esc(v.reg):"Vehicles"}</button><h1 style="margin-top:12px">${ed?"Edit vehicle":"Add vehicle"}</h1>
   <div class="card"><div class="grid">${fld("Registration number","vreg",v.reg,'autocapitalize="characters" placeholder="e.g. CA 123-456"')}${fld("VIN number","vvin",v.vin,'autocapitalize="characters" maxlength="20" placeholder="17 letters and numbers"')}${fld("Make and model (optional)","vmk",v.mk,'placeholder="e.g. Toyota Hilux 2.4"')}${fld("Registered to","vown",v.own,'placeholder="Person or company"')}<div><label for="vdrv">Driver (from Employees)</label><select id="vdrv">${drvOpts(v.drv||"")}</select></div>
-  <div><label for="vdisk">Licence disk expiry date</label><input id="vdisk" type="date" value="${esc(v.disk||"")}"></div>${ed?"":fld("Current km (odometer)","vkm","",'inputmode="numeric" placeholder="e.g. 125 400"')}</div>
+  <div><label for="vdisk">Licence disk expiry date</label><input id="vdisk" type="date" value="${esc(v.disk||"")}"></div><div><label for="vrw">Roadworthy due date (optional)</label><input id="vrw" type="date" value="${esc(v.rw||"")}"></div>${ed?"":fld("Current km (odometer)","vkm","",'inputmode="numeric" placeholder="e.g. 125 400"')}</div>
   <p class="note">After the licence disk expires there is a 21-day grace period to renew it. The app warns 30 days before expiry.</p></div>
   <h2>Service</h2><div class="card"><div class="grid">${fld("Service every (km)","vint",v.svcInt||"",'inputmode="numeric" placeholder="e.g. 15000"')}${fld("Or every (months, optional)","vmo",v.svcMo||"",'inputmode="numeric" placeholder="e.g. 12"')}${fld("Km at last service","vskm",v.svcKm==null?"":v.svcKm,'inputmode="numeric" placeholder="e.g. 120 000"')}<div><label for="vsd">Last service date</label><input id="vsd" type="date" value="${esc(v.svcD||"")}"></div></div>
   <p class="note">The next service is at the last service km plus the interval. The app uses the km logged to estimate the date it will be reached. If you also set months, the earlier date counts.</p></div>
   <p id="vherr" class="note bad"></p><div class="bar"><button data-vh="save" style="flex:1">${ed?"Save changes":"Add vehicle"}</button><button class="sec" data-vh="${ed?"cancel":"list"}">Cancel</button></div>`}
 
  window.vehv=function(){const L=VL();
-  if(V.vmode==="add")return form(null);
+  if(V.vmode==="add"&&LV>=2)return form(null);
   const v=V.vid&&L.find(x=>x.id===V.vid);
   if(V.vmode==="edit"&&v&&LV>=2)return form(v);
   V.vmode="";if(v)return detail(v);V.vid=null;return list()};
@@ -3594,7 +3601,8 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
  const go=(vid,mode,m)=>{V.view="veh";V.vid=vid||null;V.vmode=mode||"";V.vmsg=m||"";render();scrollTo(0,0)};
  const err=(id,t)=>{const e=$(id);if(e)e.textContent=t;return false};
  function saveForm(){const L=VL(),ed=V.vmode==="edit"?L.find(x=>x.id===V.vid):null;
-  const reg=$("vreg").value.trim().toUpperCase().replace(/\s+/g," "),vin=$("vvin").value.replace(/[\s-]/g,"").toUpperCase(),mk=$("vmk").value.trim(),own=$("vown").value.trim(),dk=$("vdisk").value;
+  if(LV<2)return err("vherr","Adding or editing a vehicle needs a Level 2 login.");
+  const reg=$("vreg").value.trim().toUpperCase().replace(/\s+/g," "),vin=$("vvin").value.replace(/[\s-]/g,"").toUpperCase(),mk=$("vmk").value.trim(),own=$("vown").value.trim(),dk=$("vdisk").value,rw=$("vrw")?$("vrw").value:"";
   const iv=$("vint").value.trim(),mo=$("vmo").value.trim(),sk=$("vskm").value.trim(),sd=$("vsd").value,k0=$("vkm")?$("vkm").value.trim():"";
   const nk=x=>x.replace(/[\s-]/g,"").toUpperCase();
   if(!reg)return err("vherr","Enter the registration number.");
@@ -3602,6 +3610,7 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
   if(!/^[A-Z0-9]+$/.test(vin))return err("vherr","The VIN can only have letters and numbers.");
   if(!own)return err("vherr","Enter who the vehicle is registered to.");
   if(!isD(dk))return err("vherr","Choose the licence disk expiry date.");
+  if(rw&&!isD(rw))return err("vherr","Check the roadworthy due date.");
   if(L.some(x=>x!==ed&&nk(x.reg||"")===nk(reg)))return err("vherr","A vehicle with registration "+reg+" is already in the list.");
   if(L.some(x=>x!==ed&&x.vin===vin))return err("vherr","A vehicle with this VIN is already in the list.");
   const n=(s,lab)=>{if(!s)return "";const v=kmNum(s);return v>=0?Math.round(v):NaN};
@@ -3610,7 +3619,7 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
   if(sd&&!isD(sd))return err("vherr","Check the last service date.");
   const rec=ed||{id:"vh"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),km:[],svc:[],ts:Date.now(),by:who()};
   const drv=$("vdrv")?$("vdrv").value:(rec.drv||"");if(drv!==(rec.drv||""))rec.drvD=drv?today():"";
-  Object.assign(rec,{reg,vin,mk,own,drv,disk:dk,svcInt:ivn,svcMo:mon,svcKm:skn,svcD:sd||""});
+  Object.assign(rec,{reg,vin,mk,own,drv,disk:dk,rw:rw||"",svcInt:ivn,svcMo:mon,svcKm:skn,svcD:sd||""});
   if(!ed&&k0n!=="")rec.km.push({d:today(),km:k0n,by:who(),ts:Date.now()});
   if(!ed)L.push(rec);else{const i=L.indexOf(ed);L[i]=Object.assign({},rec)}
   save();go(rec.id,"",ed?"Vehicle updated.":"Vehicle "+reg+" added."+(vin.length!==17?" Note: the VIN has "+vin.length+" characters. Most VINs have 17, so check it.":""))}
@@ -3638,7 +3647,7 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
   if(t.dataset.vkdel&&v&&LV>=2){const ts=t.dataset.vkdel;askOk("Delete this km reading?",()=>{rep(v,Object.assign({},v,{km:(v.km||[]).filter(x=>String(x.ts)!==ts)}));save();go(v.id,"","Km reading deleted.")});return}
   const a=t.dataset.vh;if(!a)return;
   if(a==="list")return go(null);
-  if(a==="add")return go(null,"add");
+  if(a==="add")return LV>=2?go(null,"add"):go(null,"","Adding a vehicle needs a Level 2 login.");
   if(a==="cancel")return go(V.vid);
   if(a==="save")return saveForm();
   if(!v)return;
@@ -3659,7 +3668,7 @@ body.cpdark .isst.is-seen{background:#232a38;color:#b9c6e0}body.cpdark .isst.is-
   o+=G.map(g=>{const b=g.b,op=!!(V.vo||{})[b.id],nm=esc(b.n.replace(/ \(.*\)/,""));
    const sm=g.err?"Could not load ("+esc(g.err)+")":g.wait?"Loading…":!g.L.length?"No vehicles yet":pl(g.L.length,"vehicle")+(g.n?" · "+g.n+" need"+(g.n===1?"s":"")+" attention":" · all in order");
    return `<details class="alg" data-vk="${b.id}"${op?" open":""}><summary><span class="cpi">${BRC[b.id]}</span><span class="aln"><b>${esc(b.n)}</b><small>${sm}</small></span><i class="alc ${g.err?"skc":g.n?"skc":g.L&&g.L.length?"sko2":"skx"}">${g.err?"!":g.wait?"…":g.n||(g.L.length?"✓":"–")}</i></summary>
-   ${(g.S||[]).map(v=>{const d=disk(v),s=svc(v),c=curKm(v);return `<div class="ali" data-vown="${b.id}|${esc(v.id)}" style="cursor:pointer"><span><b>${esc(v.reg)}${desc(v)?` <small style="display:inline">${esc(desc(v))}</small>`:""}</b><small>Registered to ${esc(v.own||"–")} · Driver ${esc(v.drv||"none")} · VIN ${esc(v.vin||"–")}${c!=null?" · "+kms(c):""}</small><small class="${cl(d.c)}">${esc(d.s)}</small><small class="${cl(s.c)}">${esc(s.s)}</small></span><i class="${cl(urg(v)<=2?"bad":urg(v)<=5?"wa":"ok")}">${need(v)?"Check":"OK"}</i></div>`}).join("")}
+   ${(g.S||[]).map(v=>{const d=disk(v),s=svc(v),w=rwf(v),c=curKm(v);return `<div class="ali" data-vown="${b.id}|${esc(v.id)}" style="cursor:pointer"><span><b>${esc(v.reg)}${desc(v)?` <small style="display:inline">${esc(desc(v))}</small>`:""}</b><small>Registered to ${esc(v.own||"–")} · Driver ${esc(v.drv||"none")} · VIN ${esc(v.vin||"–")}${c!=null?" · "+kms(c):""}</small><small class="${cl(d.c)}">${esc(d.s)}</small><small class="${cl(s.c)}">${esc(s.s)}</small><small class="${cl(w.c)}">${esc(w.s)}</small></span><i class="${cl(urg(v)<=2?"bad":urg(v)<=5?"wa":"ok")}">${need(v)?"Check":"OK"}</i></div>`}).join("")}
    ${g.err?`<p class="cpn" style="padding:10px 12px">This branch could not be read just now. <button class="link" data-lretry="${b.id}" style="color:var(--act);font-weight:600">Try again</button></p>`:`<div class="alf"><button class="sec" data-obr="${b.id}" data-ov="veh">Open ${nm} vehicles</button></div>`}</details>`}).join("");
   return o};
  document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-obr][data-ov=veh]");if(t){V.vid=null;V.vmode="";V.vmsg=""}},true);
