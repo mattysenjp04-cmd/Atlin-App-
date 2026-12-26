@@ -310,7 +310,7 @@ V.acc=LV===3&&!ROLE;{const sv=ssg("atlin-view");if(sv&&LV){V.view=sv==="acc"?"ho
    a bar at the bottom counts down; any tap or key keeps you logged in. It works the same at every login level
    (worker, level 2, level 3 and Accounting, Creator, Owner, and the Creator's "log in as").
    Change IDLE_MIN to change the time; 0 turns it off. */
-const IDLE_MIN=5,IDLE_WARN=60;
+const IDLE_MIN=10,IDLE_WARN=60;
 const idleOn=()=>IDLE_MIN>0&&!!(LV||ROLE);
 /* Reopened or reloaded after the time ran out (for example a phone unlocked hours later): start logged out. */
 if(idleOn()){const a=+ssg("atlin-act")||0;if(a&&Date.now()-a>=IDLE_MIN*60000){ROLE=null;LV=0;V.me=null;V.acc=false;V.view="home";sss("atlin-role",null);sss("atlin-lv",null);sss("atlin-me",null);sss("atlin-act",null);V.idleOut=1}}
