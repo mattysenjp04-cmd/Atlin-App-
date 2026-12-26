@@ -305,6 +305,40 @@ try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}
 let V={view:"home",id:null,q:"",open:{}};
 let LV=0;try{LV=+sessionStorage.getItem("atlin-lv")||0;V.me=LV===1?(sessionStorage.getItem("atlin-me")||null):null}catch(e){}
 V.acc=LV===3&&!ROLE;{const sv=ssg("atlin-view");if(sv&&LV){V.view=sv==="acc"?"home":sv;V.acc=sv==="acc"&&LV===3}sss("atlin-view",null)}
+/* Idle log-out: after IDLE_MIN minutes with no taps, typing or mouse movement, the app logs itself out,
+   so a phone, tablet or PC left open stops showing stock, accounts and payroll. For the last IDLE_WARN seconds
+   a bar at the bottom counts down; any tap or key keeps you logged in. It works the same at every login level
+   (worker, level 2, level 3 and Accounting, Creator, Owner, and the Creator's "log in as").
+   Change IDLE_MIN to change the time; 0 turns it off. */
+const IDLE_MIN=5,IDLE_WARN=60;
+const idleOn=()=>IDLE_MIN>0&&!!(LV||ROLE);
+/* Reopened or reloaded after the time ran out (for example a phone unlocked hours later): start logged out. */
+if(idleOn()){const a=+ssg("atlin-act")||0;if(a&&Date.now()-a>=IDLE_MIN*60000){ROLE=null;LV=0;V.me=null;V.acc=false;V.view="home";sss("atlin-role",null);sss("atlin-lv",null);sss("atlin-me",null);sss("atlin-act",null);V.idleOut=1}}
+function logOut(){ROLE=null;V.asOwner=false;sss("atlin-role",null);V.brchg=false;LV=0;V.acc=false;V.elev=null;V.me=null;try{sessionStorage.removeItem("atlin-me")}catch(e){}try{sessionStorage.removeItem("atlin-lv")}catch(e){}sss("atlin-act",null);V.view="home";closeModal();render();loginTop()}
+(function(){
+ let last=+ssg("atlin-act")||Date.now(),wrote=0,bar=null,mm=0,noteT=0;
+ const mark=()=>{last=Date.now();if(bar&&bar.style.display!=="none")bar.style.display="none"};
+ ["pointerdown","touchstart","keydown","wheel"].forEach(t=>document.addEventListener(t,mark,{capture:true,passive:true}));
+ document.addEventListener("mousemove",()=>{const n=Date.now();if(n-mm>3000){mm=n;mark()}},{capture:true,passive:true});
+ const ui=()=>{if(!bar){bar=document.createElement("div");bar.id="idlebar";bar.setAttribute("role","status");
+   bar.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:400;width:max-content;max-width:calc(100% - 24px);background:#fff;color:#222;border:1px solid #e0a800;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.18);padding:10px 14px;font:14px/1.4 system-ui,-apple-system,sans-serif;display:none;gap:10px;align-items:center";
+   document.body.appendChild(bar)}return bar};
+ const show=h=>{const b=ui();b.innerHTML=h;b.style.display="flex"};
+ const mins=IDLE_MIN+" minute"+(IDLE_MIN===1?"":"s");
+ const note=()=>{show(`<span>You were logged out after ${mins} without use.</span><button id="idleok" style="padding:6px 12px;font-size:14px">OK</button>`);clearTimeout(noteT);noteT=setTimeout(()=>{if(bar)bar.style.display="none"},20000)};
+ const tick=()=>{
+  if(!idleOn())return;
+  if(last!==wrote){wrote=last;sss("atlin-act",String(last))}
+  const left=IDLE_MIN*60000-(Date.now()-last);
+  if(left<=0){logOut();note();return}
+  if(left<=IDLE_WARN*1000)show(`<span>No one has used the app for a while. Logging out in ${Math.ceil(left/1000)} seconds.</span><button id="idlestay" style="padding:6px 12px;font-size:14px">Stay logged in</button>`);
+ };
+ window.__idleTick=tick;
+ setInterval(tick,1000);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
+ addEventListener("pageshow",tick);addEventListener("focus",tick);
+ if(V.idleOut){delete V.idleOut;setTimeout(note,300)}
+})();
 let syncPush=null;
 const DEFPIG={5:"BLACK,CHARCOAL,INVADER GREY,MID GREY,SANDSTONE",10:"PACIFIC BLUE,ALMOND,ALMOND CASTAWAY,CAPRI BLUE,ESKIMIX,OCEAN BLUE,WATERBLUE,SKY BLUE,CRYSTAL BLUE,POOLBLUE,STRONGBLUE,FLAG BLUE,ALPINE BLUE,COBALT BLUE,KNYSNA BLUE,BRILLIANT GREEN,HERITAGE GREEN,JD GREEN,OLIVE GREEN,BAC GREY,CAPE GREY,MIST GREY,LIGHT GREY,DOVE GREY,CLOUD GREY,THYME GREY,TELEGREY,POWDER GREY,GRAPHITE GREY,FORD ORANGE,INT ORANGE,KUBOTA ORANGE,MASSEY RED,RUBY RED,SIGNAL RED,POWDERED FURN,TERRACOTTA,LINEN,NOBILY YELLOW",15:"FACTORY WHITE,GWMP WHITE,HANDLE WHITE,NISSAN WHITE,SATIN WHITE,SOLID WHITE,TOYOTA WHITE,FUSOL WHITE,MAN WHITE,FAW WHITE,BRIGHT ORANGE,CANARY YELLOW"};
 const nk=n=>String(n||"").replace(/\s+/g,"").toLowerCase();
@@ -2334,7 +2368,7 @@ document.addEventListener("click",e=>{const t=e.target,it=S.items.find(i=>i.id==
  else if(id==="dlclr"){csvdl("client-sales-report.csv",[["Client","Total KG","Orders","Last order","Top products (KG)"],...cGroups().map(g=>[g.n,+g.kg.toFixed(2),g.cnt,g.last,topP(g,3).map(p=>p[0]+" ("+p[1]+")").join("; ")])])}
  else if(id==="dlcla"){csvdl("client-orders.csv",[["Date","Time","Client","Source","Product","KG"],...cRows().map(r=>[r.d,tsTxt(r.d,r.ts),r.c,r.s,r.p,r.kg])])}
  else if(id==="dlclone"){const g=cGroups().find(x=>x.k===V.cn);if(g)csvdl("client-"+g.n.replace(/\W+/g,"-")+".csv",[["Date","Time","Source","Product","KG"],...g.rows.map(r=>[r.d,tsTxt(r.d,r.ts),r.s,r.p,r.kg])])}
- else if(id==="logout"){ROLE=null;V.asOwner=false;sss("atlin-role",null);V.brchg=false;LV=0;V.acc=false;V.elev=null;V.me=null;try{sessionStorage.removeItem("atlin-me")}catch(e){}try{sessionStorage.removeItem("atlin-lv")}catch(e){}V.view="home";closeModal();render();loginTop()}
+ else if(id==="logout")logOut()
  else if(id==="cm"){if(Date.now()-V.cmT>700)closeModal()}
  else if(id==="cmx"){closeModal()}
  else if(id==="cmren"){const c=V.cmc,nn=$("cmn").value.trim(),err=$("cmerr");
