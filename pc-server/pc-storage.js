@@ -3,21 +3,41 @@
 (function () {
   if (window.claude && window.claude.use) return;
   const docs = new Map();          // path -> data
+  // Speed: each collection keeps its own list of paths, each document keeps its JSON text,
+  // and only listeners whose documents changed are checked after a save or an update from another device.
+  const cols = new Map();          // collection path -> Set of document paths (same order as docs)
+  const json = new Map();          // path -> JSON text of its data (made when first needed)
+  let dirty = new Set(), allDirty = false;
   let seq = 0, epoch = "", loaded = null;
   const colListeners = new Set();  // {col, cb, seen:Map(id->json), opts}
   const docListeners = new Set();  // {path, cb, last}
-  const parentOf = p => p.split("/").slice(0, -1).join("/");
-  const idOf = p => p.split("/").pop();
+  const parentOf = p => p.slice(0, p.lastIndexOf("/"));
+  const idOf = p => p.slice(p.lastIndexOf("/") + 1);
   const clone = x => x == null ? x : JSON.parse(JSON.stringify(x));
   const META = { fromCache: false, hasPendingWrites: false };
 
+  function put(p, d) {
+    if (!docs.has(p)) { const c = parentOf(p); let s = cols.get(c); if (!s) cols.set(c, s = new Set()); s.add(p); }
+    docs.set(p, d); json.delete(p); dirty.add(p);
+  }
+  function drop(p) {
+    if (!docs.has(p)) return;
+    docs.delete(p); json.delete(p); dirty.add(p);
+    const c = parentOf(p), s = cols.get(c); if (s) { s.delete(p); if (!s.size) cols.delete(c); }
+  }
+  function clearAll() { docs.clear(); cols.clear(); json.clear(); allDirty = true; }
+  function jsonOf(p) {
+    let j = json.get(p);
+    if (j === undefined && docs.has(p)) { j = JSON.stringify(docs.get(p)); if (j !== undefined) json.set(p, j); }
+    return j;
+  }
   function mkDoc(path) {
-    const has = docs.has(path), d = docs.get(path);
-    return { id: idOf(path), ref: { path }, exists: has, metadata: META, data: () => has ? clone(d) : undefined };
+    const has = docs.has(path), d = docs.get(path), j = has ? jsonOf(path) : undefined;
+    return { id: idOf(path), ref: { path }, exists: has, metadata: META, data: () => has ? (j === undefined ? d : JSON.parse(j)) : undefined };
   }
   function colDocs(col, opts) {
-    let list = [];
-    for (const p of docs.keys()) if (parentOf(p) === col) list.push(p);
+    const s = cols.get(col);
+    let list = s ? Array.from(s) : [];
     if (opts && opts.order) {
       const [f, dir] = opts.order, m = dir === "desc" ? -1 : 1;
       list.sort((a, b) => { const x = (docs.get(a) || {})[f], y = (docs.get(b) || {})[f]; return x === y ? 0 : (x > y ? m : -m); });
@@ -28,13 +48,12 @@
   function colSnap(L) {
     const paths = colDocs(L.col, L.opts), now = new Map(), changes = [];
     paths.forEach(p => {
-      const j = JSON.stringify(docs.get(p)), id = idOf(p);
+      const j = jsonOf(p), id = idOf(p);
       now.set(id, j);
       if (!L.seen.has(id)) changes.push({ type: "added", doc: mkDoc(p) });
       else if (L.seen.get(id) !== j) changes.push({ type: "modified", doc: mkDoc(p) });
     });
     for (const id of L.seen.keys()) if (!now.has(id)) {
-      const p = L.col + "/" + id;
       changes.push({ type: "removed", doc: { id, exists: false, metadata: META, data: () => undefined } });
     }
     const first = !L.started; L.started = true; L.seen = now;
@@ -43,16 +62,24 @@
     return { docs: ds, size: ds.length, empty: !ds.length, metadata: META, docChanges: () => changes, forEach: f => ds.forEach(f) };
   }
   function notify() {
-    colListeners.forEach(L => { const s = colSnap(L); if (s) try { L.cb(s) } catch (e) { console.error(e) } });
+    const d = dirty, all = allDirty;
+    dirty = new Set(); allDirty = false;
+    const dc = new Set();
+    d.forEach(p => dc.add(parentOf(p)));
+    colListeners.forEach(L => {
+      if (L.started && !all && !dc.has(L.col)) return; // nothing in this collection changed
+      const s = colSnap(L); if (s) try { L.cb(s) } catch (e) { console.error(e) }
+    });
     docListeners.forEach(L => {
-      const j = JSON.stringify(docs.get(L.path));
+      if (L.started && !all && !d.has(L.path)) return;
+      const j = jsonOf(L.path);
       if (L.started && j === L.last) return;
       L.started = true; L.last = j;
       try { L.cb(mkDoc(L.path)) } catch (e) { console.error(e) }
     });
   }
   function apply(changes) {
-    changes.forEach(c => { if (c.d === null || c.d === undefined) docs.delete(c.p); else docs.set(c.p, c.d) });
+    changes.forEach(c => { if (c.d === null || c.d === undefined) drop(c.p); else put(c.p, c.d) });
   }
   async function poll() {
     for (;;) {
@@ -60,7 +87,7 @@
         const r = await fetch("/api/db?since=" + seq + "&e=" + epoch, { cache: "no-store" });
         if (!r.ok) throw new Error(r.status);
         const j = await r.json();
-        if (j.full) docs.clear();
+        if (j.full) clearAll();
         apply(j.changes); seq = j.seq; epoch = j.epoch || "";
         if (j.changes.length || j.full) notify();
       } catch (e) { await new Promise(r => setTimeout(r, 3000)); }
@@ -104,15 +131,15 @@
     return {
       id: idOf(path), path,
       async get() { await load(); return mkDoc(path); },
-      async set(data) { await load(); const j = await send({ op: "set", path, data }); docs.set(path, clone(data)); notify(); return j; },
+      async set(data) { await load(); const j = await send({ op: "set", path, data }), t = JSON.stringify(data); put(path, t === undefined ? data : JSON.parse(t)); if (t !== undefined) json.set(path, t); notify(); return j; },
       async update(data) { await load(); const d = Object.assign({}, docs.get(path) || {}, data); return this.set(d); },
-      async delete() { await load(); await send({ op: "delete", path }); docs.delete(path); notify(); },
+      async delete() { await load(); await send({ op: "delete", path }); drop(path); notify(); },
       async acquire(o) { const j = await send({ op: "acquire", path, holder: o && o.holder, ttlMs: o && o.ttlMs }); return { acquired: !!j.acquired }; },
       async release(o) { await send({ op: "release", path, holder: o && o.holder }); },
       onSnapshot(cb, err) {
         const L = { path, cb, started: false, last: undefined };
         docListeners.add(L);
-        load().then(() => { if (docListeners.has(L)) { L.started = true; L.last = JSON.stringify(docs.get(path)); cb(mkDoc(path)) } });
+        load().then(() => { if (docListeners.has(L)) { L.started = true; L.last = jsonOf(path); cb(mkDoc(path)) } });
         return () => docListeners.delete(L);
       }
     };
